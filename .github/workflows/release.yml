@@ -82,7 +82,7 @@ jobs:
             label: Windows-x64
           - name: macOS (universal)
             os: macos-latest
-            args: "--target universal-apple-darwin --bundles dmg"
+            args: "--target universal-apple-darwin --bundles app,dmg"
             files: target/universal-apple-darwin/release/bundle/dmg/*.dmg
             label: macOS-universal
           # Oldest supported Ubuntu runner, so the AppImage/.deb run on older glibc too.
