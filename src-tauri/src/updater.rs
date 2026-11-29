@@ -280,6 +280,21 @@ pub fn verify_signature(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> A
 mod tests {
     use super::*;
 
+    /// The updater plugin reads `plugins.updater` from tauri.conf.json at startup and the app
+    /// panics if it is missing (3.0.1 crashed on Linux and macOS this way).
+    #[test]
+    fn tauri_conf_has_updater_plugin_config() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = &conf["plugins"]["updater"];
+        assert_eq!(updater["pubkey"].as_str(), Some(PUBKEY.trim()), "pubkey must match updater.pub");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            use serde::Deserialize as _;
+            tauri_plugin_updater::Config::deserialize(updater).unwrap();
+        }
+    }
+
     fn rel(tag: &str, pre: bool, draft: bool) -> GhRelease {
         GhRelease { tag_name: tag.into(), draft, prerelease: pre, html_url: None, body: None, assets: vec![] }
     }
