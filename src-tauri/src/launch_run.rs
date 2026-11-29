@@ -17,6 +17,8 @@ pub struct LaunchRun<'a, R: tauri::Runtime> {
     app: &'a AppHandle<R>,
     state: &'a AppState,
     pub world: Option<String>,
+    /// The server being joined, if any.
+    pub server: Option<String>,
     step: u32,
     pub total: u32,
     kind: LaunchStep,
@@ -25,7 +27,7 @@ pub struct LaunchRun<'a, R: tauri::Runtime> {
 
 impl<'a, R: tauri::Runtime> LaunchRun<'a, R> {
     pub fn new(app: &'a AppHandle<R>, state: &'a AppState, world: Option<String>, total: u32) -> Self {
-        Self { app, state, world, step: 0, total, kind: LaunchStep::CheckingMods, label: String::new() }
+        Self { app, state, world, server: None, step: 0, total, kind: LaunchStep::CheckingMods, label: String::new() }
     }
 
     pub fn cancelled(&self) -> bool {
@@ -49,6 +51,7 @@ impl<'a, R: tauri::Runtime> LaunchRun<'a, R> {
             total: self.total.max(self.step).max(1),
             label: self.label.clone(),
             world: self.world.clone(),
+            server: self.server.clone(),
             percent: None,
             can_cancel: stage == LaunchStage::Running && self.kind != LaunchStep::Starting,
         };
@@ -79,7 +82,7 @@ impl<'a, R: tauri::Runtime> LaunchRun<'a, R> {
 /// A sender for progress from a worker thread (the run itself isn't `Send`).
 pub fn progress_sender<R: tauri::Runtime>(run: &LaunchRun<'_, R>) -> impl Fn(f64) + Send + 'static {
     let app = run.app.clone();
-    let (kind, step, total, label, world) = (run.kind, run.step, run.total, run.label.clone(), run.world.clone());
+    let (kind, step, total, label, world, server) = (run.kind, run.step, run.total, run.label.clone(), run.world.clone(), run.server.clone());
     let last = std::sync::Mutex::new(-1.0f64);
     move |percent: f64| {
         let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
@@ -94,6 +97,7 @@ pub fn progress_sender<R: tauri::Runtime>(run: &LaunchRun<'_, R>) -> impl Fn(f64
             total: total.max(step).max(1),
             label: label.clone(),
             world: world.clone(),
+            server: server.clone(),
             percent: Some(percent.clamp(0.0, 100.0)),
             can_cancel: true,
         }

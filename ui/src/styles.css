@@ -1298,6 +1298,21 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 
 /* --- Worlds --- */
 .world-details > .close-details { position: absolute; top: 10px; right: 10px; }
+.server-details > .close-details { position: absolute; top: 10px; right: 10px; }
+.server-details .details-header { padding-right: 32px; }
+.server-details .details-actions { flex-wrap: wrap; }
+.server-details .details-facts { margin: 12px 0; }
+.server-details .details-facts code { overflow-wrap: anywhere; }
+.server-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.server-badges .badge { margin: 0; }
+.server-filters { padding-top: 0; }
+.server-description { white-space: pre-line; margin: 8px 0; }
+.server-mods { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.server-mod { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 3px 6px; border-radius: 3px; }
+.server-mod:nth-child(odd) { background: var(--surface); }
+.server-mod-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-mod-state { color: var(--palette-grey); white-space: nowrap; }
+.server-mod.installed .server-mod-state, .server-mod.downloaded .server-mod-state { color: var(--palette-success, var(--accent)); }
 .world-details .details-header { padding-right: 32px; }
 .world-details > .muted.small { margin: 4px 0 12px; }
 .world-linked { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

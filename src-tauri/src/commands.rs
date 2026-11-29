@@ -99,6 +99,8 @@ pub enum KnownFolder {
     Saves,
     /// Copies of worlds taken before launches.
     WorldBackups,
+    /// `<data>/ModsByServer`, where the game keeps mods downloaded from servers.
+    ModsByServer,
     /// The manager's own log files.
     AppLogs,
     /// Today's log file of the manager (the newest one), opened in the default text viewer.
@@ -119,6 +121,7 @@ pub fn open_known_folder(app: AppHandle, state: State<'_, AppState>, folder: Kno
         KnownFolder::Logs => data.map(|d| d.join("Logs")),
         KnownFolder::ModConfig => data.map(|d| d.join("ModConfig")),
         KnownFolder::Saves => data.map(|d| d.join(svsm_core::worlds::SAVES_DIR)),
+        KnownFolder::ModsByServer => data.map(|d| d.join(svsm_core::servers::MODS_BY_SERVER_DIR)),
         KnownFolder::WorldBackups => {
             let dir = svsm_core::worlds::WorldStore::new(Path::new(&env.manager_dir.path)).root().to_path_buf();
             let _ = std::fs::create_dir_all(&dir);
@@ -312,7 +315,7 @@ pub fn open_mod_website(app: AppHandle, state: State<'_, AppState>, key: String)
 #[tauri::command]
 #[specta::specta]
 pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<bool> {
-    start_game(&app, &state, None).await
+    start_game(&app, &state, LaunchTarget::Plain).await
 }
 
 /// Stops a launch that is still getting ready (backups). Too late once the game is starting.
@@ -331,11 +334,21 @@ impl Drop for LaunchingGuard<'_> {
     }
 }
 
-/// Starts the game, straight into `world` when one is given (the custom shortcut can't pass
-/// arguments, so then the world is picked in the game). Each step is reported as
+/// What a launch starts the game into.
+pub(crate) enum LaunchTarget {
+    /// The game's main menu.
+    Plain,
+    /// A singleplayer world (save file).
+    World(PathBuf),
+    /// A multiplayer server.
+    Server(svsm_core::servers::JoinServer),
+}
+
+/// Starts the game, straight into a world or server when one is given (the custom shortcut
+/// can't pass arguments, so then it is picked in the game). Each step is reported as
 /// `LaunchProgress`, and a cancel before the game starts leaves nothing half done. Returns
 /// `false` when cancelled.
-pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, world: Option<PathBuf>) -> AppResult<bool> {
+pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, target: LaunchTarget) -> AppResult<bool> {
     use std::sync::atomic::Ordering;
     if state.launching.swap(true, Ordering::SeqCst) {
         return Err(AppError::msg("Vintage Story is already being started."));
@@ -344,11 +357,18 @@ pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &Ap
     state.cancel_launch.store(false, Ordering::SeqCst);
 
     let env = state.environment();
-    let latest = if world.is_none() { crate::world_commands::latest_world(state) } else { None };
+    let (world, server) = match target {
+        LaunchTarget::Plain => (None, None),
+        LaunchTarget::World(w) => (Some(w), None),
+        LaunchTarget::Server(s) => (None, Some(s)),
+    };
+    // A plain launch backs up the latest world, which is probably the one that gets played.
+    let latest = if world.is_none() && server.is_none() { crate::world_commands::latest_world(state) } else { None };
     let total = 2 + u32::from(env.settings.auto_data_backups) + u32::from(world.is_some() || latest.is_some());
     let name = |p: &Path| p.file_stem().map(|s| s.to_string_lossy().to_string());
     let mut run = crate::launch_run::LaunchRun::new(app, state, world.as_deref().and_then(name), total);
-    match launch_steps(&mut run, state, &env, world.as_deref(), latest.as_deref()).await {
+    run.server = server.as_ref().map(|s| s.name.clone());
+    match launch_steps(&mut run, state, &env, world.as_deref(), latest.as_deref(), server.as_ref()).await {
         Ok(()) => {
             run.finish(LaunchStage::Started);
             if env.settings.close_after_launch {
@@ -374,6 +394,7 @@ async fn launch_steps<R: tauri::Runtime>(
     env: &DetectedEnvironment,
     world: Option<&Path>,
     latest: Option<&Path>,
+    server: Option<&svsm_core::servers::JoinServer>,
 ) -> AppResult<()> {
     run.step(LaunchStep::CheckingMods, "Checking your mods")?;
     let shortcut = env.settings.custom_shortcut();
@@ -420,10 +441,16 @@ async fn launch_steps<R: tauri::Runtime>(
     }
 
     run.step(LaunchStep::Starting, "Starting Vintage Story")?;
-    let extra = world.map(svsm_core::launch::open_world_args).unwrap_or_default();
-    match world {
-        Some(w) => tracing::info!("Launching Vintage Story into world {}", w.display()),
-        None => tracing::info!("Launching Vintage Story"),
+    let extra = match (world, server) {
+        (Some(w), _) => svsm_core::launch::open_world_args(w),
+        (None, Some(s)) => svsm_core::servers::connect_args(&s.address, s.password.as_deref()),
+        (None, None) => Vec::new(),
+    };
+    match (world, server) {
+        (Some(w), _) => tracing::info!("Launching Vintage Story into world {}", w.display()),
+        // The address only: the password stays out of the log.
+        (None, Some(s)) => tracing::info!("Launching Vintage Story and joining server {} ({})", s.name, s.address),
+        (None, None) => tracing::info!("Launching Vintage Story"),
     }
     if let Some(sc) = &shortcut {
         tracing::info!("Starting the game through the launch shortcut {} (no arguments can be passed)", sc.display());
@@ -441,8 +468,15 @@ async fn launch_steps<R: tauri::Runtime>(
         (None, Some(exe), Some(data)) => svsm_core::launch::launch_game_with(state.host.os, Path::new(&exe), &data, &extra)?,
         _ => unreachable!("exe and data are set when there is no shortcut"),
     }
-    // The world copy taken for a plain launch belongs to no launch record.
-    crate::world_commands::record_launch(state, world, mods, if world.is_some() { backup } else { None });
+    match server {
+        Some(s) => {
+            if let Err(e) = svsm_core::servers::ServerStore::new(&state.manager_dir()).record_join(s) {
+                tracing::warn!("Could not remember the joined server: {e}");
+            }
+        }
+        // The world copy taken for a plain launch belongs to no launch record.
+        None => crate::world_commands::record_launch(state, world, mods, if world.is_some() { backup } else { None }),
+    }
     Ok(())
 }
 

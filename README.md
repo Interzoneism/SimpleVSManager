@@ -53,6 +53,15 @@
 <li>The last 5 launches of every world are listed, including when some mod versions differed from the modlist</li>
 </ul>
 <p>&nbsp;</p>
+<p><strong>Multiplayer servers</strong></p>
+<ul>
+<li>Browse the game's public server list: players, game version, play style and the mods each server runs</li>
+<li>Filter by your game version, players, mods, password and whitelist, or search for a server or mod</li>
+<li><strong>Join with one click</strong>: the game starts and connects straight to the server</li>
+<li>Favorites and recently joined servers, and add private servers (like a friend's) by their address, with an optional saved password</li>
+<li>See which of a server's mods you already have. The game downloads the rest when you join and keeps them apart from your own mods</li>
+</ul>
+<p>&nbsp;</p>
 <p><strong>Player reports</strong></p>
 <ul>
 <li>Players report whether a mod version works for them: works fine, some issues, not working, or crashes the game</li>

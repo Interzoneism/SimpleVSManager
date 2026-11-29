@@ -8,6 +8,7 @@ import { SetupOverview } from "./features/setup/SetupOverview";
 import { InstalledMods } from "./features/mods/InstalledMods";
 import { Modlists } from "./features/modlists/Modlists";
 import { Worlds } from "./features/worlds/Worlds";
+import { Servers } from "./features/servers/Servers";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
@@ -20,15 +21,17 @@ import { useLayoutPreference } from "./components/SplitWorkspace";
 const InstalledModsPage = memo(InstalledMods);
 const ModlistsPage = memo(Modlists);
 const WorldsPage = memo(Worlds);
+const ServersPage = memo(Servers);
 const ModBrowserPage = memo(ModBrowser);
 const ConfigEditorPage = memo(ConfigEditor);
 const SetupOverviewPage = memo(SetupOverview);
 
-type Tab = "mods" | "modlists" | "worlds" | "browse" | "configs" | "settings";
+type Tab = "mods" | "modlists" | "worlds" | "servers" | "browse" | "configs" | "settings";
 const pages: Record<Tab, { title: string; icon: IconName }> = {
   mods: { title: "Installed mods", icon: "library" },
   modlists: { title: "Modlists", icon: "lists" },
   worlds: { title: "Worlds", icon: "globe" },
+  servers: { title: "Multiplayer servers", icon: "community" },
   browse: { title: "Browse the Mod DB", icon: "compass" },
   configs: { title: "Mod configs", icon: "config" },
   settings: { title: "Settings", icon: "settings" },
@@ -145,6 +148,7 @@ export default function App() {
             <NavButton current={tab} value="mods" onSelect={setTab} />
             <NavButton current={tab} value="modlists" onSelect={setTab} />
             <NavButton current={tab} value="worlds" onSelect={setTab} />
+            <NavButton current={tab} value="servers" onSelect={setTab} />
             <NavButton current={tab} value="browse" onSelect={setTab} />
             <NavButton current={tab} value="configs" onSelect={setTab} />
           </div>
@@ -233,6 +237,9 @@ export default function App() {
               </Page>
               <Page tab="worlds" current={tab} visited={visited}>
                 <WorldsPage os={env.data.os} enabled={dataReady} />
+              </Page>
+              <Page tab="servers" current={tab} visited={visited}>
+                <ServersPage enabled={dataReady} gameVersion={env.data.gameVersion} shortcut={!!shortcut} />
               </Page>
               <Page tab="browse" current={tab} visited={visited}>
                 <ModBrowserPage enabled={dataReady} />

@@ -20,6 +20,7 @@ pub mod mods;
 pub mod paths;
 pub mod launch;
 pub mod platform;
+pub mod servers;
 pub mod sessions;
 pub mod settings;
 pub mod sync;

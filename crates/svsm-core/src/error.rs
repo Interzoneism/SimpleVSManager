@@ -15,6 +15,10 @@ pub enum CoreError {
 
     #[error("Not a Windows PE file or it has no version resource: {0}")]
     NoVersionInfo(PathBuf),
+
+    /// Something the user entered or picked that can't be used; the text is shown as is.
+    #[error("{0}")]
+    Invalid(String),
 }
 
 impl CoreError {

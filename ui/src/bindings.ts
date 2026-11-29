@@ -809,6 +809,84 @@ async deleteWorldBackup(id: string, file: string) : Promise<Result<WorldSummary[
 }
 },
 /**
+ * Every server on the game's public list.
+ */
+async publicServers() : Promise<Result<PublicServerList, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("public_servers") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Favorites, servers added by address and recently joined servers.
+ */
+async savedServers() : Promise<SavedServer[]> {
+    return await TAURI_INVOKE("saved_servers");
+},
+/**
+ * Adds a server by address, or edits a saved one.
+ */
+async saveServer(server: ServerInput) : Promise<Result<SavedServer[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_server", { server }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteServer(id: string) : Promise<Result<SavedServer[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_server", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async setServerFavorite(id: string, favorite: boolean) : Promise<Result<SavedServer[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_server_favorite", { id, favorite }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Stars a server from the public list.
+ */
+async favoritePublicServer(name: string, address: string) : Promise<Result<SavedServer[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("favorite_public_server", { name, address }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Mods the game downloaded for servers (`<data>/ModsByServer/<server>/`).
+ */
+async downloadedServerMods() : Promise<Result<DownloadedServerMod[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("downloaded_server_mods") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Starts the game and joins the server. The server is remembered under recent servers.
+ * `false` when the user cancelled before the game started.
+ */
+async joinServer(server: JoinServer) : Promise<Result<boolean, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("join_server", { server }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Writes a message from the window's own code (script errors, crashes of a page) to the log.
  */
 async logFromUi(level: UiLogLevel, message: string) : Promise<void> {
@@ -1062,6 +1140,14 @@ legacyProfile: string | null;
 warnings: string[] }
 export type DetectedPath = { path: string; source: PathSource; exists: boolean }
 export type DisabledMod = { modId: string; name: string }
+/**
+ * A mod the game downloaded for a server.
+ */
+export type DownloadedServerMod = { modId: string; version: string | null; 
+/**
+ * The server's folder inside `ModsByServer`.
+ */
+folder: string }
 export type EditPublishedRequest = { registryId: string; edit: DetailsEdit }
 export type ExportFormat = "json" | "pdf"
 export type FlagChange = { modIds: string[]; on: boolean }
@@ -1126,6 +1212,14 @@ duplicates: string[];
  */
 isActive: boolean }
 /**
+ * A server being joined.
+ */
+export type JoinServer = { name: string; address: string; password: string | null; 
+/**
+ * Keep the password for next time.
+ */
+rememberPassword: boolean }
+/**
  * Which known folder to open. The frontend never passes raw paths to open.
  */
 export type KnownFolder = "manager" | "data" | "game" | "mods" | "logs" | "modlists" | "modConfig" | "dataBackups" | 
@@ -1137,6 +1231,10 @@ export type KnownFolder = "manager" | "data" | "game" | "mods" | "logs" | "modli
  * Copies of worlds taken before launches.
  */
 "worldBackups" | 
+/**
+ * `<data>/ModsByServer`, where the game keeps mods downloaded from servers.
+ */
+"modsByServer" | 
 /**
  * The manager's own log files.
  */
@@ -1156,7 +1254,11 @@ export type LaunchProgress = { stage: LaunchStage; stepKind: LaunchStep; step: n
 /**
  * The world being started, if any.
  */
-world: string | null; percent: number | null; 
+world: string | null; 
+/**
+ * The multiplayer server being joined, if any.
+ */
+server: string | null; percent: number | null; 
 /**
  * Cancelling is still possible (until the game itself is started).
  */
@@ -1528,6 +1630,22 @@ modUsageTracking: boolean | null }
  */
 export type Profile = { name: string; gameDirectory: string | null; dataDirectory: string | null; targetGameVersion: string | null; customShortcutPath: string | null }
 export type ProfileChange = { action: "switch"; name: string } | { action: "rename"; from: string; to: string } | { action: "delete"; name: string }
+/**
+ * One server from the public list.
+ */
+export type PublicServer = { name: string; 
+/**
+ * `host:port`, as the game connects to it.
+ */
+address: string; description: string; 
+/**
+ * Play style id, such as `surviveandbuild` or `exploration`.
+ */
+playstyle: string; gameVersion: string; players: number; maxPlayers: number; hasPassword: boolean; whitelisted: boolean; mods: ServerMod[] }
+/**
+ * The public list as fetched.
+ */
+export type PublicServerList = { servers: PublicServer[]; fetchedMs: number }
 export type PublishedView = { registryId: string; revision: number; 
 /**
  * The file changed since it was last published.
@@ -1596,6 +1714,30 @@ export type SaveResult = { saved: ModlistSummary;
  * Config files that couldn't be read (the rest were saved).
  */
 warnings: string[] }
+/**
+ * A server the user keeps in "My servers".
+ */
+export type SavedServer = { id: string; name: string; address: string; 
+/**
+ * Remembered password, if the user chose to keep it.
+ */
+password?: string | null; 
+/**
+ * Favorites stay until removed; other servers are recently joined ones.
+ */
+favorite?: boolean; notes?: string | null; addedMs: number; lastJoinedMs?: number | null }
+/**
+ * A server added or edited by the user.
+ */
+export type ServerInput = { 
+/**
+ * Edits this server; `None` adds one.
+ */
+id: string | null; name: string; address: string; password: string | null; notes: string | null }
+/**
+ * One mod a server runs.
+ */
+export type ServerMod = { modId: string; version: string }
 export type Settings = { schemaVersion: number; 
 /**
  * Game folder picked by the user. `None` = auto-detect.

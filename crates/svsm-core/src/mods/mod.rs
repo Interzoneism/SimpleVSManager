@@ -1,7 +1,7 @@
 //! Installed mods: discovery, manifest parsing and load-status checks.
 
 mod deps;
-mod discovery;
+pub(crate) mod discovery;
 mod model;
 mod modinfo;
 mod status;

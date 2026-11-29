@@ -66,6 +66,8 @@ pub struct LaunchProgress {
     pub label: String,
     /// The world being started, if any.
     pub world: Option<String>,
+    /// The multiplayer server being joined, if any.
+    pub server: Option<String>,
     pub percent: Option<f64>,
     /// Cancelling is still possible (until the game itself is started).
     pub can_cancel: bool,
