@@ -13,6 +13,7 @@ mod state;
 mod suggest;
 mod updater;
 mod watcher;
+mod world_commands;
 
 #[cfg(test)]
 mod e2e_tests;
@@ -97,6 +98,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             m5_commands::change_profile,
             m5_commands::update_more_preferences,
             cloud_commands::answer_play_sessions,
+            world_commands::list_worlds,
+            world_commands::link_world_modlist,
+            world_commands::launch_world::<tauri::Wry>,
+            world_commands::restore_world_backup,
+            world_commands::delete_world_backup,
         ])
         .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress])
 }

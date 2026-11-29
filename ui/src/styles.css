@@ -1293,3 +1293,25 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 @media (prefers-reduced-motion: reduce) {
   .toast, .toast.leaving { animation-duration: 1ms; }
 }
+
+/* --- Worlds --- */
+.world-details > .close-details { position: absolute; top: 10px; right: 10px; }
+.world-details .details-header { padding-right: 32px; }
+.world-details > .muted.small { margin: 4px 0 12px; }
+.world-linked { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.world-linked .badge { margin-left: 2px; }
+.world-linked-icon {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px;
+  color: var(--accent); background: var(--selection);
+}
+.world-linked-icon .nerd-icon { font-size: 14px; }
+.world-linked-icon .ui-icon { width: 14px; height: 14px; }
+.world-launches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.world-launch { display: flex; flex-direction: column; gap: 3px; padding-bottom: 10px; border-bottom: 1px solid var(--palette-bevel-shadow); }
+.world-launch:last-child { border-bottom: none; padding-bottom: 0; }
+.world-launch-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.world-launch .ui-icon { vertical-align: -2px; color: var(--palette-grey); }
+.world-launch details summary { cursor: pointer; color: var(--palette-grey); }
+.world-differences, .world-mods { margin: 4px 0 0; padding-left: 18px; }
+.world-mods { max-height: 180px; overflow-y: auto; }
+.world-differences { color: var(--palette-warning); }
