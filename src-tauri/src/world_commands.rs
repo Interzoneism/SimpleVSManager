@@ -149,7 +149,7 @@ pub async fn link_world_modlist(state: State<'_, AppState>, id: String, modlist:
 #[specta::specta]
 pub async fn launch_world<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>, id: String) -> AppResult<bool> {
     let save = save_for(&state, &id)?;
-    crate::commands::start_game(&app, &state, Some(save)).await
+    crate::commands::start_game(&app, &state, crate::commands::LaunchTarget::World(save)).await
 }
 
 /// Puts a copy of a world back. The world as it was is kept and can be restored the same way.

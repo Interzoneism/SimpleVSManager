@@ -55,7 +55,7 @@ export function LaunchDialog({ progress: p, backupPercent }: { progress: LaunchP
   const started = p.stage === "started";
   const stepPercent = p.stepKind === "dataBackup" ? backupPercent : p.percent;
   const value = started ? 1 : (p.step - 1 + (stepPercent ?? 0) / 100) / p.total;
-  const title = p.world ? `Starting "${p.world}"` : "Starting Vintage Story";
+  const title = p.server ? `Joining "${p.server}"` : p.world ? `Starting "${p.world}"` : "Starting Vintage Story";
   return (
     <Modal title={title} onClose={() => {}} busy>
       <div className="progress-block launch-progress" aria-live="polite">

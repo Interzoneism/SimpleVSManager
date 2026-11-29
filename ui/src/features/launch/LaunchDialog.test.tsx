@@ -6,7 +6,7 @@ import { LaunchDialog } from "./LaunchDialog";
 vi.mock("../../bindings", () => ({ commands: { cancelLaunch: vi.fn() }, events: {} }));
 
 const progress = (over: Partial<LaunchProgress>): LaunchProgress => ({
-  stage: "running", stepKind: "worldBackup", step: 2, total: 3, label: "Backing up Home", world: "Home", percent: 40, canCancel: true, ...over,
+  stage: "running", stepKind: "worldBackup", step: 2, total: 3, label: "Backing up Home", world: "Home", server: null, percent: 40, canCancel: true, ...over,
 });
 
 describe("LaunchDialog", () => {
@@ -18,6 +18,11 @@ describe("LaunchDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: /Cancel/ }));
     expect(commands.cancelLaunch).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /Cancelling/ })).toBeDisabled();
+  });
+
+  it("names the server being joined", () => {
+    render(<LaunchDialog progress={progress({ world: null, server: "Cozy Village", stepKind: "checkingMods", step: 1 })} backupPercent={null} />);
+    expect(screen.getByRole("dialog", { name: 'Joining "Cozy Village"' })).toBeInTheDocument();
   });
 
   it("can't cancel once the game is starting", () => {

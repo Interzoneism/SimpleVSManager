@@ -116,6 +116,14 @@ pub fn discover_mods(settings: &ClientSettings, game_dir: Option<&Path>) -> Disc
     DiscoveryResult { mods, icons, search_paths }
 }
 
+/// The mods directly inside `dir` (no load statuses, icons or settings applied).
+pub(crate) fn scan_folder(dir: &Path) -> Vec<InstalledMod> {
+    let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut children: Vec<PathBuf> = read.flatten().map(|e| e.path()).collect();
+    children.sort();
+    children.par_iter().filter_map(|p| load_entry(p)).map(|(m, _)| m).collect()
+}
+
 /// Loads one directory entry. `None` for things that aren't mods (other files, folders
 /// without modinfo.json).
 fn load_entry(path: &Path) -> Option<(InstalledMod, Option<Vec<u8>>)> {

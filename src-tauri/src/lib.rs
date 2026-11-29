@@ -11,6 +11,7 @@ mod m5_commands;
 mod moddb_commands;
 mod modlist_commands;
 mod protocol;
+mod server_commands;
 mod state;
 mod suggest;
 mod updater;
@@ -106,6 +107,14 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             world_commands::launch_world::<tauri::Wry>,
             world_commands::restore_world_backup,
             world_commands::delete_world_backup,
+            server_commands::public_servers,
+            server_commands::saved_servers,
+            server_commands::save_server,
+            server_commands::delete_server,
+            server_commands::set_server_favorite,
+            server_commands::favorite_public_server,
+            server_commands::downloaded_server_mods,
+            server_commands::join_server::<tauri::Wry>,
             logging::log_from_ui,
         ])
         .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress])

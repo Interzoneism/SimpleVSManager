@@ -31,6 +31,9 @@ import {
   type UpdateProgress,
   type UpdateRequest,
   type WorldSummary,
+  type JoinServer,
+  type SavedServer,
+  type ServerInput,
 } from "../bindings";
 
 /** Unwraps a tauri-specta Result, throwing the backend error so React Query can catch it. */
@@ -53,6 +56,9 @@ export const queryKeys = {
   modlists: ["modlists"] as const,
   saveDefaults: ["modlistSaveDefaults"] as const,
   worlds: ["worlds"] as const,
+  publicServers: ["publicServers"] as const,
+  savedServers: ["savedServers"] as const,
+  serverMods: ["downloadedServerMods"] as const,
 };
 
 export function useAppInfo() {
@@ -770,6 +776,57 @@ export function useLaunchWorld() {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.worlds });
       void client.invalidateQueries({ queryKey: queryKeys.environment });
+    },
+  });
+}
+
+// --- Multiplayer servers ------------------------------------------------------------------------
+
+/** The game's public server list. Kept for a minute; Refresh fetches it again. */
+export function usePublicServers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.publicServers,
+    queryFn: () => unwrap(commands.publicServers()),
+    enabled,
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useSavedServers(enabled = true) {
+  return useQuery({ queryKey: queryKeys.savedServers, queryFn: () => commands.savedServers(), enabled });
+}
+
+/** Mods the game downloaded for servers, to mark the ones a server's players already have. */
+export function useDownloadedServerMods(enabled = true) {
+  return useQuery({ queryKey: queryKeys.serverMods, queryFn: () => unwrap(commands.downloadedServerMods()), enabled });
+}
+
+/** Mutation whose result replaces the saved servers. */
+function useSavedServersMutation<A>(fn: (a: A) => Promise<SavedServer[]>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (servers) => client.setQueryData(queryKeys.savedServers, servers),
+  });
+}
+
+export const useSaveServer = () => useSavedServersMutation((s: ServerInput) => unwrap(commands.saveServer(s)));
+export const useDeleteServer = () => useSavedServersMutation((id: string) => unwrap(commands.deleteServer(id)));
+export const useSetServerFavorite = () =>
+  useSavedServersMutation((a: { id: string; favorite: boolean }) => unwrap(commands.setServerFavorite(a.id, a.favorite)));
+export const useFavoritePublicServer = () =>
+  useSavedServersMutation((a: { name: string; address: string }) => unwrap(commands.favoritePublicServer(a.name, a.address)));
+
+/** Starts the game and joins the server; it shows under recent servers afterwards. */
+export function useJoinServer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (s: JoinServer) => unwrap(commands.joinServer(s)),
+    onError: () => void client.invalidateQueries({ queryKey: queryKeys.environment }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.savedServers });
+      void client.invalidateQueries({ queryKey: queryKeys.serverMods });
     },
   });
 }
