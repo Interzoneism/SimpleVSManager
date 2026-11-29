@@ -1,11 +1,13 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 
 /**
- * App-wide notifications: cards stacked in the lower-right corner. They time out on their own
- * (paused while hovered or focused), can be closed, and are colored by kind. Errors that need
- * action can pass `duration: null` to stay until closed. Blocking questions stay dialogs.
+ * App-wide notifications: cards stacked in the lower-right corner. Ordinary ones time out on their
+ * own (paused while hovered, focused or while the window is hidden), can be closed, and are colored
+ * by kind. A toast that brings its own action button (an update, a question) stays until it is
+ * closed or used, unless it sets a `duration`; `duration: null` keeps any toast up. Blocking
+ * questions stay dialogs.
  */
 export type ToastKind = "info" | "success" | "warning" | "error";
 
@@ -19,7 +21,10 @@ export interface ToastOptions {
   /** Showing a toast with an id that is already on screen replaces it. */
   id?: string;
   title?: string;
-  /** Milliseconds on screen; `null` keeps it until closed. Defaults depend on the kind. */
+  /**
+   * Milliseconds on screen; `null` keeps it until closed. Defaults depend on the kind; a toast with
+   * its own `action` defaults to staying until closed.
+   */
   duration?: number | null;
   action?: ToastAction;
   /** Called when the toast goes away, by timing out or being closed. */
@@ -33,9 +38,11 @@ interface ToastEntry extends ToastOptions {
   /** Bumped when the same toast is shown again, to restart its timer. */
   version: number;
   leaving: boolean;
+  /** Milliseconds on screen, resolved from the options and kind; `null` = until closed. */
+  timeout: number | null;
 }
 
-const DEFAULT_DURATION: Record<ToastKind, number> = { info: 5000, success: 4500, warning: 8000, error: 10000 };
+const DEFAULT_DURATION: Record<ToastKind, number> = { info: 5000, success: 4000, warning: 8000, error: 10000 };
 const KIND_ICON: Record<ToastKind, IconName> = { info: "info", success: "check", warning: "warning", error: "alert" };
 const MAX_TOASTS = 5;
 const LEAVE_MS = 180;
@@ -51,19 +58,27 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+/** Ordinary toasts time out; ones that bring their own action wait for the user. */
+function timeoutFor(kind: ToastKind, options: ToastOptions): number | null {
+  if (options.duration !== undefined) return options.duration;
+  return options.action ? null : DEFAULT_DURATION[kind];
+}
+
 function show(kind: ToastKind, message: ReactNode, options: ToastOptions = {}): string {
+  // Decided before the default "Open log" is added, so ordinary errors still time out.
+  const timeout = timeoutFor(kind, options);
   if (kind === "error" && !options.action && defaultErrorAction) options = { ...options, action: defaultErrorAction };
   // The same text again (or the same id) refreshes the toast that is already up.
   const existing = toasts.find((t) => !t.leaving && (options.id ? t.id === options.id : t.kind === kind && typeof message === "string" && t.message === message));
   if (existing) {
-    toasts = toasts.map((t) => (t === existing ? { ...t, ...options, id: t.id, kind, message, version: t.version + 1 } : t));
+    toasts = toasts.map((t) => (t === existing ? { ...t, ...options, id: t.id, kind, message, timeout, version: t.version + 1 } : t));
   } else {
     const id = options.id ?? `toast-${nextId++}`;
-    toasts = [...toasts, { ...options, id, kind, message, version: 0, leaving: false }];
+    toasts = [...toasts, { ...options, id, kind, message, timeout, version: 0, leaving: false }];
     const live = toasts.filter((t) => !t.leaving);
     if (live.length > MAX_TOASTS) {
       // Drop the oldest one that times out on its own; sticky ones stay.
-      const oldest = live.find((t) => t.duration !== null) ?? live[0];
+      const oldest = live.find((t) => t.timeout !== null) ?? live[0];
       dismiss(oldest.id);
     }
   }
@@ -122,7 +137,7 @@ export function Toaster() {
 }
 
 function ToastCard({ entry }: { entry: ToastEntry }) {
-  const duration = entry.duration === undefined ? DEFAULT_DURATION[entry.kind] : entry.duration;
+  const duration = entry.timeout;
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [windowHidden, setWindowHidden] = useState(() => typeof document !== "undefined" && document.hidden);
@@ -132,6 +147,23 @@ function ToastCard({ entry }: { entry: ToastEntry }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
   const paused = hovered || focused || windowHidden;
+
+  // The timeout runs on a JS timer, not on the progress bar's animation: with reduced motion
+  // turned on (Windows "Animation effects" off) animations are disabled and would never end.
+  const remaining = useRef(duration);
+  useEffect(() => {
+    remaining.current = duration;
+  }, [duration, entry.version]);
+  useEffect(() => {
+    if (duration === null || entry.leaving || paused || remaining.current === null) return;
+    const started = Date.now();
+    const timer = setTimeout(() => dismiss(entry.id), Math.max(0, remaining.current));
+    return () => {
+      clearTimeout(timer);
+      if (remaining.current !== null) remaining.current -= Date.now() - started;
+    };
+  }, [duration, entry.id, entry.version, entry.leaving, paused]);
+
   return (
     <div
       className={`toast toast-${entry.kind}${entry.leaving ? " leaving" : ""}`}
@@ -171,7 +203,6 @@ function ToastCard({ entry }: { entry: ToastEntry }) {
           className="toast-timer"
           aria-hidden="true"
           style={{ animationDuration: `${duration}ms`, animationPlayState: paused ? "paused" : "running" }}
-          onAnimationEnd={() => dismiss(entry.id)}
         />
       )}
     </div>
