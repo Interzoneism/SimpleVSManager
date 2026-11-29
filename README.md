@@ -1,5 +1,4 @@
 <p>A simple mod manager and launcher for Vintage Story.<strong> Version 3.0 is a full rewrite</strong>: it now runs on Windows, macOS and Linux, starts faster and handles large mod folders without slowing down... hopefully!<br />Let me know if it has any issues or if you are missing a feature from the earlier version.</p>
-<h3>Download from <a href="https://github.com/Interzoneism/SimpleVSManager/releases/latest">GitHub</a> or directly from this page</h3>
 <h3>Visit the <a href="https://discord.gg/Zhm3QnD2s9"><strong>Discord</strong></a> server to add suggestions, report issues or ask questions</h3>
 <p>Suggestions are always welcome, and most of the features below started as one.</p>
 <p>&nbsp;</p>
