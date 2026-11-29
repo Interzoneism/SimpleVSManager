@@ -8,6 +8,7 @@ import {
 import { SplitWorkspace } from "../../components/SplitWorkspace";
 import { copyText, useContextMenu } from "../../components/ContextMenu";
 import { Icon } from "../../components/Icon";
+import { Switch } from "../../components/Switch";
 import { toast, useErrorToast } from "../../components/Toast";
 
 const SAVED = "Saved. Applies next time the world loads.";
@@ -358,17 +359,15 @@ function Row({ k, value, path }: { k: string; value: Json; path: PathPart[] }) {
 
 /** `label` names the control when no <label> points at it (list items). */
 function Control({ id, label, value, wide, onChange }: { id: string; label?: string; value: Json; wide?: boolean; onChange: (v: Json) => void }) {
-  if (typeof value === "boolean") return <Switch id={id} label={label} checked={value} onChange={onChange} />;
+  if (typeof value === "boolean") return <SwitchControl id={id} label={label} checked={value} onChange={onChange} />;
   return <TextValue id={id} label={label} value={value} wide={wide} onChange={onChange} />;
 }
 
-function Switch({ id, label, checked, onChange }: { id: string; label?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function SwitchControl({ id, label, checked, onChange }: { id: string; label?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <span className="cfg-switch-wrap">
       <span className="cfg-switch-text" aria-hidden="true">{checked ? "On" : "Off"}</span>
-      <button id={id} type="button" role="switch" aria-label={label} aria-checked={checked} className="cfg-switch" onClick={() => onChange(!checked)}>
-        <span className="cfg-switch-thumb" />
-      </button>
+      <Switch id={id} label={label} checked={checked} onChange={onChange} />
     </span>
   );
 }
