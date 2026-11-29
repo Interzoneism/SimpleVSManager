@@ -38,9 +38,13 @@ want it.
 
 | System | Files | Built on |
 | --- | --- | --- |
-| Windows 10/11 (x64) | `_Windows-x64-portable.exe` (the whole app in one file, runs from any folder) and `_Windows-x64-setup.exe` (NSIS installer, current user, no admin needed) | `windows-latest` |
-| macOS 11+ (Apple Silicon and Intel) | `_macOS-universal.dmg` | `macos-latest` |
-| Linux (x64) | `.AppImage` (runs on most distros), `.deb` (Debian, Ubuntu, Mint), `.rpm` (Fedora, openSUSE) | `ubuntu-22.04` |
+| Windows 10/11 (x64) | `Simple-VS-Manager.exe` (the whole app in one file, runs from any folder) and `Simple-VS-Manager-Setup.exe` (NSIS installer, current user, no admin needed) | `windows-latest` |
+| macOS 11+ (Apple Silicon and Intel) | `Simple-VS-Manager.dmg` | `macos-latest` |
+| Linux (x64) | `Simple-VS-Manager.AppImage` (runs on most distros), `.deb` (Debian, Ubuntu, Mint), `.rpm` (Fedora, openSUSE) | `ubuntu-22.04` |
+
+The files carry no version or system in their names; the release they're in says which version
+they are. GitHub doesn't allow spaces in release file names, so they use dashes, and each one
+gets a label with the plain name ("Simple VS Manager.exe") that the release page shows.
 
 Linux builds run on the oldest supported Ubuntu runner on purpose: the app then works on any
 distro with the same or newer glibc (Ubuntu 22.04, Debian 12, Fedora 36 and later). Linux users

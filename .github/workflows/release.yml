@@ -60,8 +60,8 @@ jobs:
           cat > notes.md <<'NOTES'
           Download the file for your system:
 
-          - **Windows 10/11**: `Simple-VS-Manager_..._Windows-x64-portable.exe` (one file, runs from anywhere) or `..._Windows-x64-setup.exe` (installer)
-          - **macOS 11+** (Apple Silicon and Intel): `Simple-VS-Manager_..._macOS-universal.dmg`
+          - **Windows 10/11**: `Simple VS Manager.exe` (one file, runs from anywhere) or `Simple VS Manager Setup.exe` (installer)
+          - **macOS 11+** (Apple Silicon and Intel): `Simple VS Manager.dmg`
           - **Linux**: `.AppImage` (any distro), `.deb` (Debian, Ubuntu, Mint) or `.rpm` (Fedora, openSUSE)
 
           The builds aren't code signed yet. Windows may show "Windows protected your PC": click **More info**, then **Run anyway**. macOS may say Apple can't check the app: open it once, then go to System Settings, Privacy & Security, and click **Open Anyway**.
@@ -177,7 +177,9 @@ jobs:
         run: pnpm tauri build ${{ matrix.args }}
 
       # Upload only the installers (no .app archives, updater files or other build output),
-      # renamed to Simple-VS-Manager_<version>_<system>.<ext>.
+      # named after the app: "Simple VS Manager.exe", "Simple VS Manager.dmg", ... GitHub
+      # doesn't allow spaces in file names (it turns them into dots), so the files are
+      # Simple-VS-Manager<suffix> and the label after '#' shows the name with spaces.
       - name: Upload installers to the draft release
         shell: bash
         env:
@@ -189,22 +191,27 @@ jobs:
           for f in ${{ matrix.files }}; do
             name=$(basename "$f")
             case "$name" in
-              *-setup.exe) out="Simple-VS-Manager_${VERSION}_${{ matrix.label }}-setup.exe" ;;
-              *.dmg)       out="Simple-VS-Manager_${VERSION}_${{ matrix.label }}.dmg" ;;
-              *.AppImage)  out="Simple-VS-Manager_${VERSION}_Linux-x86_64.AppImage" ;;
-              *.deb)       out="Simple-VS-Manager_${VERSION}_Linux-amd64.deb" ;;
-              *.rpm)       out="Simple-VS-Manager_${VERSION}_Linux-x86_64.rpm" ;;
+              *-setup.exe) out="Simple-VS-Manager-Setup.exe" ;;
+              *.dmg)       out="Simple-VS-Manager.dmg" ;;
+              *.AppImage)  out="Simple-VS-Manager.AppImage" ;;
+              *.deb)       out="Simple-VS-Manager.deb" ;;
+              *.rpm)       out="Simple-VS-Manager.rpm" ;;
               *) continue ;;
             esac
             cp "$f" "upload/$out"
           done
           # Windows: the app is a single exe, also shipped on its own as the portable version.
           if [ "${{ runner.os }}" = "Windows" ]; then
-            cp "target/release/Simple VS Manager.exe" "upload/Simple-VS-Manager_${VERSION}_Windows-x64-portable.exe"
+            cp "target/release/Simple VS Manager.exe" "upload/Simple-VS-Manager.exe"
           fi
           ls -l upload
           [ -n "$(ls upload)" ] || { echo "::error::No installers found"; exit 1; }
-          gh release upload "v$VERSION" upload/* --clobber
+          args=()
+          for f in upload/*; do
+            label=$(basename "$f"); label=${label/Simple-VS-Manager-/Simple VS Manager }; label=${label/Simple-VS-Manager/Simple VS Manager}
+            args+=("$f#$label")
+          done
+          gh release upload "v$VERSION" "${args[@]}" --clobber
 
       # In-app updates: sign the file each platform updates itself from and describe it for
       # latest.json. Skipped when the TAURI_SIGNING_PRIVATE_KEY secret isn't set; the app then
@@ -225,16 +232,16 @@ jobs:
           base="https://github.com/${{ github.repository }}/releases/download/v$VERSION"
           case "${{ runner.os }}" in
             Windows)
-              file="upload/Simple-VS-Manager_${VERSION}_Windows-x64-portable.exe"
+              file="upload/Simple-VS-Manager.exe"
               keys='["windows-x86_64-portable"]' ;;
             macOS)
               # Tauri's updater replaces the .app from a .tar.gz of it.
-              file="upload/Simple-VS-Manager_${VERSION}_macOS-universal.app.tar.gz"
+              file="upload/Simple-VS-Manager.app.tar.gz"
               tar -czf "$file" -C target/universal-apple-darwin/release/bundle/macos "Simple VS Manager.app"
               gh release upload "v$VERSION" "$file" --clobber
               keys='["darwin-aarch64","darwin-x86_64"]' ;;
             Linux)
-              file="upload/Simple-VS-Manager_${VERSION}_Linux-x86_64.AppImage"
+              file="upload/Simple-VS-Manager.AppImage"
               keys='["linux-x86_64"]' ;;
           esac
           pnpm tauri signer sign "$file"

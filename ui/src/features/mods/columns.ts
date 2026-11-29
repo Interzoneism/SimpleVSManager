@@ -15,7 +15,7 @@ export type ColumnId = "active" | "name" | "version" | "latest" | "authors" | "t
 export type ColumnDef = TableColumnDef<ColumnId, SortKey>;
 
 export const COLUMN_DEFS: ColumnDef[] = [
-  { id: "active", label: "Active", sort: null, width: 38, min: 38, hideable: false, resizable: false },
+  { id: "active", label: "Active", sort: null, width: 58, min: 58, hideable: false, resizable: false },
   { id: "name", label: "Name", sort: "name", width: 220, min: 120, hideable: false, resizable: true },
   { id: "version", label: "Version", sort: "version", width: 80, min: 50, hideable: true, resizable: true },
   { id: "latest", label: "Latest", sort: "latest", width: 92, min: 50, hideable: true, resizable: true },

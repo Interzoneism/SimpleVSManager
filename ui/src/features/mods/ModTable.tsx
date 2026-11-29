@@ -7,6 +7,7 @@ import { formatDateTime } from "../../lib/format";
 import { COLUMN_DEFS, type ColumnId } from "./columns";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
 import { Icon } from "../../components/Icon";
+import { Switch } from "../../components/Switch";
 
 const HEADER_HEIGHT = 42;
 
@@ -64,9 +65,8 @@ export function ModTable(props: Props) {
       case "active":
         return (
           <div key={id} className="cell col-active" role="gridcell">
-            <input
-              type="checkbox"
-              aria-label={`${mod.isActive ? "Disable" : "Enable"} ${mod.name}`}
+            <Switch
+              label={`${mod.isActive ? "Disable" : "Enable"} ${mod.name}`}
               checked={mod.isActive}
               disabled={props.busy || !canToggleMod(mod)}
               onClick={(e) => e.stopPropagation()}
