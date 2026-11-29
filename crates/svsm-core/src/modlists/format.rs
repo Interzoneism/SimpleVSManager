@@ -292,6 +292,34 @@ impl Modlist {
             .collect()
     }
 
+    /// Drops mods the list marks as disabled (`isActive: false`), and the configs of mods
+    /// that are no longer listed. 2.x saved disabled mods in modlists; 3.x only saves the
+    /// enabled ones, so loading or importing a 2.x list skips them. Backups keep them (they
+    /// restore the exact on/off state) and don't go through this.
+    pub fn drop_disabled_mods(&mut self) {
+        let Some(mods) = self.mods.as_mut() else { return };
+        let mut dropped: Vec<String> = Vec::new();
+        mods.retain(|m| {
+            let off = m.is_active == Some(false);
+            if off {
+                dropped.extend(m.id().map(str::to_ascii_lowercase));
+            }
+            !off
+        });
+        if dropped.is_empty() {
+            return;
+        }
+        let kept: std::collections::HashSet<String> = mods.iter().filter_map(|m| m.id()).map(str::to_ascii_lowercase).collect();
+        if let Some(configs) = self.configurations.as_mut() {
+            configs.retain(|c| {
+                trimmed(&c.mod_id).map(str::to_ascii_lowercase).is_none_or(|id| kept.contains(&id) || !dropped.contains(&id))
+            });
+            if configs.is_empty() {
+                self.configurations = None;
+            }
+        }
+    }
+
     /// Whether the list records on/off state (2.x: `includeModStatus`, or any `isActive`).
     pub fn has_status(&self) -> bool {
         self.include_mod_status.unwrap_or_else(|| self.mods.iter().flatten().any(|m| m.is_active.is_some()))
@@ -384,6 +412,35 @@ pub fn safe_config_file_name(candidate: Option<&str>, mod_id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drops_disabled_mods_from_2x_lists() {
+        let mut l = parse_modlist(
+            r#"{"mods":[
+                {"modId":"on","isActive":true},
+                {"modId":"off","isActive":false,"configurationFileName":"off.json","configurationContent":"{}"},
+                {"modId":"unknown"},
+                {"modId":"twice","isActive":false},
+                {"modId":"Twice","isActive":true}],
+              "configurations":[
+                {"modId":"on","fileName":"on.json","content":"{}"},
+                {"modId":"OFF","fileName":"off2.json","content":"{}"},
+                {"modId":"twice","fileName":"t.json","content":"{}"},
+                {"modId":"elsewhere","fileName":"e.json","content":"{}"}],
+              "includeModStatus":true}"#,
+        )
+        .unwrap();
+        l.drop_disabled_mods();
+        let ids: Vec<_> = l.entries().iter().map(|m| m.id().unwrap()).collect();
+        assert_eq!(ids, ["on", "unknown", "Twice"]);
+        let files: Vec<_> = l.config_files().into_iter().map(|c| c.file_name).collect();
+        assert_eq!(files, ["on.json", "t.json", "e.json"], "configs of skipped mods go too");
+        assert!(l.has_status());
+
+        let mut only_off = parse_modlist(r#"{"mods":[{"modId":"off","isActive":false}],"configurations":[{"modId":"off","content":"{}"}]}"#).unwrap();
+        only_off.drop_disabled_mods();
+        assert!(only_off.entries().is_empty() && only_off.configurations.is_none());
+    }
 
     #[test]
     fn publish_fingerprint_ignores_local_bookkeeping() {

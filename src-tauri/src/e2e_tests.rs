@@ -136,18 +136,23 @@ fn save_export_import_and_switch_states() {
     )
     .unwrap();
     let source = ModlistSource { id: None, file: Some(legacy.display().to_string()), online: None };
+    // 2.x lists can carry disabled mods: those are skipped, so carryon is left alone.
     let preview = run(preview_modlist(state.clone(), source.clone(), LoadMode::StatesOnly)).unwrap();
-    assert_eq!(preview.plan.toggles, 2);
+    assert_eq!(preview.mod_count, 2);
+    assert_eq!(preview.plan.toggles, 1);
+    assert!(preview.plan.states.iter().all(|s| s.mod_id != "carryon"));
     assert!(preview.plan.install.is_empty());
     let report = run(run_apply(m.app.handle(), &state, source, LoadMode::StatesOnly, true)).unwrap();
-    assert_eq!(report.toggled, 2, "{report:?}");
+    assert_eq!(report.toggled, 1, "{report:?}");
     assert!(report.failures.is_empty());
     let cs = std::fs::read_to_string(m.data.join("clientsettings.json")).unwrap();
-    assert!(cs.contains("carryon@1.14.0") && !cs.contains("handytweaks"), "{cs}");
-    // The previous state was backed up and can be loaded back.
+    assert!(!cs.contains("carryon") && !cs.contains("handytweaks"), "{cs}");
+    // The previous state was backed up (disabled mods included) and can be loaded back.
     let backup = report.backup_id.unwrap();
     let back = run(run_apply(m.app.handle(), &state, ModlistSource { id: Some(backup), file: None, online: None }, LoadMode::StatesOnly, true)).unwrap();
-    assert_eq!(back.toggled, 2);
+    assert_eq!(back.toggled, 1);
+    let cs = std::fs::read_to_string(m.data.join("clientsettings.json")).unwrap();
+    assert!(cs.contains("handytweaks"), "{cs}");
     // Configs untouched by StatesOnly loads unless the list carries some.
     assert_eq!(std::fs::read_to_string(m.data.join("ModConfig/CarryOn.json")).unwrap(), r#"{ "mine": true }"#);
 }
