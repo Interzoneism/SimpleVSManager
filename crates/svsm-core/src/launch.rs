@@ -17,11 +17,13 @@ pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
 }
 
 /// The game's arguments to open a world straight away. The game puts the value after its own
-/// `Saves` folder, so it gets only the file name (`--openWorld "My World.vcdbs"`); a full path
-/// ends up as `Saves\C:\...\Saves\...` and the game can't open it.
+/// `Saves` folder and adds `.vcdbs` itself, so it gets the world's name only
+/// (`--openWorld "My World"`). A full path ends up as `Saves\C:\...` and a name with the
+/// extension makes a new, empty `My World.vcdbs.vcdbs`.
 pub fn open_world_args(save: &Path) -> Vec<std::ffi::OsString> {
-    let name = save.file_name().map(|n| n.to_owned()).unwrap_or_else(|| save.as_os_str().to_owned());
-    vec!["--openWorld".into(), name]
+    let is_save = save.extension().is_some_and(|x| x.eq_ignore_ascii_case(crate::worlds::SAVE_EXTENSION));
+    let name = if is_save { save.file_stem() } else { save.file_name() };
+    vec!["--openWorld".into(), name.map(|n| n.to_owned()).unwrap_or_else(|| save.as_os_str().to_owned())]
 }
 
 /// [`game_command`] with extra game arguments (such as [`open_world_args`]).
@@ -203,7 +205,7 @@ mod tests {
     fn command_line_quotes_arguments_with_spaces() {
         let save = Path::new("/data/Saves/My World.vcdbs");
         let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
-        assert_eq!(command_line(&cmd), r#"/games/vs/Vintagestory --dataPath /data --openWorld "My World.vcdbs""#);
+        assert_eq!(command_line(&cmd), r#"/games/vs/Vintagestory --dataPath /data --openWorld "My World""#);
     }
 
     #[test]
@@ -211,7 +213,9 @@ mod tests {
         let save = Path::new("/data/Saves/My World.vcdbs");
         let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().to_string()).collect();
-        assert_eq!(args, ["--dataPath", "/data", "--openWorld", "My World.vcdbs"], "only the file name: the game adds its Saves folder");
+        assert_eq!(args, ["--dataPath", "/data", "--openWorld", "My World"], "only the name: the game adds its Saves folder and .vcdbs");
+        // Dots in the name stay.
+        assert_eq!(open_world_args(Path::new("/data/Saves/v1.2 world.VCDBS"))[1], "v1.2 world");
         let cmd = flatpak_command_with(Path::new("/data"), &open_world_args(save));
         assert_eq!(cmd.get_args().count(), 6);
     }
