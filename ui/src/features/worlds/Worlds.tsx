@@ -58,8 +58,8 @@ export function Worlds({ os, enabled }: { os: Os; enabled: boolean }) {
   const busy = launch.isPending || restore.isPending || del.isPending || link.isPending;
   const pickable = (lists.data ?? []).filter((l) => l.kind !== "backup" && !l.error);
 
-  const startGame = (w: WorldSummary) =>
-    launch.mutate(w.id, { onSuccess: () => toast.success(`Starting "${w.name}".`, { id: "world-launch" }) });
+  // The launch dialog shows the progress; the list refreshes when it's done.
+  const startGame = (w: WorldSummary) => launch.mutate(w.id);
 
   const play = (w: WorldSummary) => {
     const linked = linkedModlist(w, lists.data);
@@ -273,7 +273,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
       <div className="details-actions">
         <button type="button" className="primary" disabled={busy} onClick={onPlay}>
           <Icon name={needsSwitch ? "swap" : "play"} />
-          {launching ? "Backing up and starting…" : needsSwitch ? "Switch mods and play" : "Play"}
+          {launching ? "Starting…" : needsSwitch ? "Switch mods and play" : "Play"}
         </button>
       </div>
       <p className="muted small">The world is backed up before it starts. The newest 5 copies are kept.</p>

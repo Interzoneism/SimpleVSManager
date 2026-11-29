@@ -12,6 +12,7 @@ use svsm_core::mods::InstalledMod;
 use svsm_core::{paths, DetectedEnvironment};
 
 use crate::error::{AppError, AppResult};
+use crate::events::{LaunchStage, LaunchStep};
 use crate::state::AppState;
 use crate::watcher::ModWatcher;
 
@@ -300,15 +301,71 @@ pub fn open_mod_website(app: AppHandle, state: State<'_, AppState>, key: String)
 /// 2.x does). Closes the manager afterwards if that setting is on.
 #[tauri::command]
 #[specta::specta]
-pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<()> {
+pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<bool> {
     start_game(&app, &state, None).await
 }
 
+/// Stops a launch that is still getting ready (backups). Too late once the game is starting.
+#[tauri::command]
+#[specta::specta]
+pub fn cancel_launch(state: State<'_, AppState>) {
+    state.cancel_launch.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Clears the "launching" flag however the launch ends.
+struct LaunchingGuard<'a>(&'a std::sync::atomic::AtomicBool);
+
+impl Drop for LaunchingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// Starts the game, straight into `world` when one is given (the custom shortcut can't pass
-/// arguments, so then the world is picked in the game). Worlds bookkeeping happens first:
-/// see `world_commands::before_launch`.
-pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, world: Option<PathBuf>) -> AppResult<()> {
+/// arguments, so then the world is picked in the game). Each step is reported as
+/// `LaunchProgress`, and a cancel before the game starts leaves nothing half done. Returns
+/// `false` when cancelled.
+pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, world: Option<PathBuf>) -> AppResult<bool> {
+    use std::sync::atomic::Ordering;
+    if state.launching.swap(true, Ordering::SeqCst) {
+        return Err(AppError::msg("Vintage Story is already being started."));
+    }
+    let _guard = LaunchingGuard(&state.launching);
+    state.cancel_launch.store(false, Ordering::SeqCst);
+
     let env = state.environment();
+    let latest = if world.is_none() { crate::world_commands::latest_world(state) } else { None };
+    let total = 2 + u32::from(env.settings.auto_data_backups) + u32::from(world.is_some() || latest.is_some());
+    let name = |p: &Path| p.file_stem().map(|s| s.to_string_lossy().to_string());
+    let mut run = crate::launch_run::LaunchRun::new(app, state, world.as_deref().and_then(name), total);
+    match launch_steps(&mut run, state, &env, world.as_deref(), latest.as_deref()).await {
+        Ok(()) => {
+            run.finish(LaunchStage::Started);
+            if env.settings.close_after_launch {
+                app.exit(0);
+            }
+            Ok(true)
+        }
+        Err(_) if run.cancelled() => {
+            tracing::info!("Launch cancelled before the game started");
+            run.finish(LaunchStage::Cancelled);
+            Ok(false)
+        }
+        Err(e) => {
+            run.finish(LaunchStage::Failed);
+            Err(e)
+        }
+    }
+}
+
+async fn launch_steps<R: tauri::Runtime>(
+    run: &mut crate::launch_run::LaunchRun<'_, R>,
+    state: &AppState,
+    env: &DetectedEnvironment,
+    world: Option<&Path>,
+    latest: Option<&Path>,
+) -> AppResult<()> {
+    run.step(LaunchStep::CheckingMods, "Checking your mods")?;
     let shortcut = env.settings.custom_shortcut();
     if let Some(sc) = &shortcut {
         if !sc.is_file() {
@@ -330,21 +387,36 @@ pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &Ap
         Some(_) => None,
         None => Some(state.mod_roots()?.0),
     };
+    let mods = if state.mod_roots().is_ok() { crate::world_commands::launch_mods(state) } else { Vec::new() };
+
     if env.settings.auto_data_backups {
+        run.step(LaunchStep::DataBackup, "Backing up your data folder")?;
         let _run = state.update_lock.lock().await;
         let started = std::time::Instant::now();
-        let result = crate::m5_commands::run_backup(app, state).await;
+        let result = crate::m5_commands::run_backup_cancellable(run.app(), state, Some(state.cancel_launch.clone())).await;
         tracing::info!("Data folder backup before launch took {:.1}s", started.elapsed().as_secs_f64());
-        result
-            .map_err(|e| AppError::msg(format!("Backup failed, so the game wasn't started: {}", e.message)))?;
+        run.check()?;
+        result.map_err(|e| AppError::msg(format!("Backup failed, so the game wasn't started: {}", e.message)))?;
     }
-    crate::world_commands::before_launch(state, world.as_deref()).await?;
-    let extra = world.as_deref().map(svsm_core::launch::open_world_args).unwrap_or_default();
+
+    let mut backup = None;
+    if let Some(save) = world.or(latest) {
+        let label = match save.file_stem() {
+            Some(n) => format!("Backing up {}", n.to_string_lossy()),
+            None => "Backing up the world".to_string(),
+        };
+        run.step(LaunchStep::WorldBackup, label)?;
+        backup = crate::world_commands::backup_for_launch(run, state, save, world.is_some()).await?;
+    }
+
+    run.step(LaunchStep::Starting, "Starting Vintage Story")?;
+    let extra = world.map(svsm_core::launch::open_world_args).unwrap_or_default();
     match (&shortcut, exe, data) {
         (Some(sc), _, _) if state.host.os == svsm_core::platform::Os::Linux && sc.extension().is_some_and(|e| e.eq_ignore_ascii_case("desktop")) => {
             svsm_core::launch::launch_desktop_entry(sc).map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?
         }
-        (Some(sc), _, _) => app
+        (Some(sc), _, _) => run
+            .app()
             .opener()
             .open_path(sc.display().to_string(), None::<&str>)
             .map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?,
@@ -352,9 +424,8 @@ pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &Ap
         (None, Some(exe), Some(data)) => svsm_core::launch::launch_game_with(state.host.os, Path::new(&exe), &data, &extra)?,
         _ => unreachable!("exe and data are set when there is no shortcut"),
     }
-    if env.settings.close_after_launch {
-        app.exit(0);
-    }
+    // The world copy taken for a plain launch belongs to no launch record.
+    crate::world_commands::record_launch(state, world, mods, if world.is_some() { backup } else { None });
     Ok(())
 }
 
