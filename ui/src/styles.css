@@ -784,6 +784,8 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .help p { margin: 0; max-width: 340px; }
 .help-discord { width: 88px; height: 88px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: #5865f2; color: #fff; border: 0; }
 .help-discord:hover:not(:disabled) { background: #4752c4; color: #fff; }
+.help p.help-log { margin-top: 12px; }
+.help-log-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 
 @media (max-width: 1130px) {
   .app:not(.sidebar-collapsed) { grid-template-columns: 190px minmax(0, 1fr); }
@@ -1315,6 +1317,12 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 .world-differences, .world-mods { margin: 4px 0 0; padding-left: 18px; }
 .world-mods { max-height: 180px; overflow-y: auto; }
 .world-differences { color: var(--palette-warning); }
+
+/* Shown by ErrorBoundary when drawing the window failed. */
+.crash-screen { max-width: 520px; margin: 15vh auto 0; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
+.crash-screen h1 { margin: 0; font-size: 1.4rem; }
+.crash-screen p { margin: 0; }
+.crash-actions { display: flex; gap: 8px; }
 
 /* --- Launch dialog --- */
 .launch-progress { min-width: min(420px, 80vw); }

@@ -71,7 +71,38 @@ pub fn launch_game_with(os: Os, executable: &Path, data_dir: &Path, extra: &[std
         return Err(CoreError::io(executable, std::io::Error::new(std::io::ErrorKind::NotFound, "game executable not found")));
     }
     std::fs::create_dir_all(data_dir).map_err(|e| CoreError::io(data_dir, e))?;
-    game_command_with(os, executable, data_dir, extra).spawn().map(|_| ()).map_err(|e| CoreError::io(executable, e))
+    spawn_logged(game_command_with(os, executable, data_dir, extra)).map_err(|e| CoreError::io(executable, e))
+}
+
+/// A command as one line, each argument quoted when it has spaces: what the log shows, so a
+/// wrong argument (such as a bad save path) is visible.
+pub fn command_line(cmd: &Command) -> String {
+    let quote = |s: &std::ffi::OsStr| {
+        let s = s.to_string_lossy();
+        if s.is_empty() || s.contains(char::is_whitespace) || s.contains('"') {
+            format!("\"{}\"", s.replace('"', "\\\""))
+        } else {
+            s.into_owned()
+        }
+    };
+    std::iter::once(quote(cmd.get_program())).chain(cmd.get_args().map(quote)).collect::<Vec<_>>().join(" ")
+}
+
+/// Starts `cmd` and writes its command line, working folder and process id (or the error)
+/// to the log.
+fn spawn_logged(mut cmd: Command) -> std::io::Result<()> {
+    let line = command_line(&cmd);
+    let dir = cmd.get_current_dir().map(|d| format!(" (in {})", d.display())).unwrap_or_default();
+    match cmd.spawn() {
+        Ok(child) => {
+            tracing::info!("Started the game, process {}: {line}{dir}", child.id());
+            Ok(())
+        }
+        Err(e) => {
+            tracing::error!("Could not start the game: {e}. Command: {line}{dir}");
+            Err(e)
+        }
+    }
 }
 
 /// Flathub id of the Vintage Story Flatpak.
@@ -109,7 +140,7 @@ pub fn flatpak_command_with(data_dir: &Path, extra: &[std::ffi::OsString]) -> Co
 /// Starts the Flatpak version of the game.
 pub fn launch_flatpak(data_dir: &Path, extra: &[std::ffi::OsString]) -> CoreResult<()> {
     std::fs::create_dir_all(data_dir).map_err(|e| CoreError::io(data_dir, e))?;
-    flatpak_command_with(data_dir, extra).spawn().map(|_| ()).map_err(|e| CoreError::io(Path::new("flatpak"), e))
+    spawn_logged(flatpak_command_with(data_dir, extra)).map_err(|e| CoreError::io(Path::new("flatpak"), e))
 }
 
 /// Linux: starts a `.desktop` shortcut with `gio launch` (opening it would usually show it
@@ -124,7 +155,7 @@ pub fn launch_desktop_entry(entry: &Path) -> CoreResult<()> {
         }
     }
     detach(&mut cmd);
-    cmd.spawn().map(|_| ()).map_err(|e| CoreError::io(entry, std::io::Error::new(e.kind(), format!("gio launch failed: {e}"))))
+    spawn_logged(cmd).map_err(|e| CoreError::io(entry, std::io::Error::new(e.kind(), format!("gio launch failed: {e}"))))
 }
 
 #[cfg(windows)]
@@ -166,6 +197,13 @@ mod tests {
         // A plain executable still starts directly.
         let cmd = game_command(Os::Macos, Path::new("/games/vs/Vintagestory"), Path::new("/data"));
         assert_eq!(cmd.get_program(), "/games/vs/Vintagestory");
+    }
+
+    #[test]
+    fn command_line_quotes_arguments_with_spaces() {
+        let save = Path::new("/data/Saves/My World.vcdbs");
+        let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
+        assert_eq!(command_line(&cmd), r#"/games/vs/Vintagestory --dataPath /data --openWorld "My World.vcdbs""#);
     }
 
     #[test]

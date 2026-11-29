@@ -159,9 +159,11 @@ pub async fn restore_world_backup(state: State<'_, AppState>, id: String, file: 
     state.ensure_game_closed()?;
     let save = save_for(&state, &id)?;
     let root = state.manager_dir();
+    tracing::info!("Restoring world {} from its copy {file}", save.display());
     tauri::async_runtime::spawn_blocking(move || WorldStore::new(&root).restore(&save, &file))
         .await
         .map_err(|e| AppError::msg(e.to_string()))??;
+    tracing::info!("World restored");
     summaries(&state)
 }
 

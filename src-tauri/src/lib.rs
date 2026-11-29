@@ -5,6 +5,7 @@ mod commands;
 mod deps_commands;
 mod error;
 mod events;
+mod logging;
 mod launch_run;
 mod m5_commands;
 mod moddb_commands;
@@ -105,6 +106,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             world_commands::launch_world::<tauri::Wry>,
             world_commands::restore_world_backup,
             world_commands::delete_world_backup,
+            logging::log_from_ui,
         ])
         .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress])
 }
@@ -120,55 +122,11 @@ pub fn bindings_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../ui/src/bindings.ts")
 }
 
-/// Folder for the app's own log files, inside the manager folder.
-pub const APP_LOGS_DIR: &str = "Logs";
-
-/// Logs to stdout and to daily files in `<manager folder>/Logs` (a week is kept), and makes
-/// panics land in that file too, so a crash on a machine without a console leaves a trace.
-fn init_logging() {
-    use tracing_subscriber::layer::SubscriberExt as _;
-    use tracing_subscriber::Layer as _;
-    use tracing_subscriber::util::SubscriberInitExt as _;
-
-    // "Verbose logging" in settings turns on debug output (read once at start).
-    let host = svsm_core::HostEnv::current();
-    let (dir, _) = svsm_core::paths::resolve_manager_dir(&host);
-    let verbose = svsm_core::Settings::load(&dir).map(|s| s.verbose_logging).unwrap_or(false);
-    let filter = || {
-        tracing_subscriber::EnvFilter::try_from_default_env()
-            .unwrap_or_else(|_| if verbose { "info,svsm_app=debug,svsm_core=debug".into() } else { "info".into() })
-    };
-    let file = tracing_appender::rolling::Builder::new()
-        .rotation(tracing_appender::rolling::Rotation::DAILY)
-        .filename_prefix("simple-vs-manager")
-        .filename_suffix("log")
-        .max_log_files(7)
-        .build(dir.join(APP_LOGS_DIR));
-    let registry = tracing_subscriber::registry().with(tracing_subscriber::fmt::layer().with_filter(filter()));
-    // Written synchronously, so the last lines before a crash are on disk.
-    match file {
-        Ok(appender) => registry
-            .with(tracing_subscriber::fmt::layer().with_ansi(false).with_writer(appender).with_filter(filter()))
-            .init(),
-        Err(e) => {
-            registry.init();
-            tracing::warn!("Could not open the log file in {}: {e}", dir.join(APP_LOGS_DIR).display());
-        }
-    }
-
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let backtrace = std::backtrace::Backtrace::force_capture();
-        tracing::error!("Crash: {info}
-{backtrace}");
-        previous(info);
-    }));
-    tracing::info!("Simple VS Manager {} starting on {:?}", env!("CARGO_PKG_VERSION"), host.os);
-}
+pub use logging::APP_LOGS_DIR;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    init_logging();
+    logging::init();
 
     let builder = specta_builder();
 
@@ -193,9 +151,16 @@ pub fn run() {
     let app = app.plugin(tauri_plugin_updater::Builder::new().pubkey(updater::PUBKEY.trim()).build());
     app.manage(state::AppState::new())
         .register_uri_scheme_protocol("svsm", protocol::handle)
-        .invoke_handler(builder.invoke_handler())
+        .invoke_handler({
+            let handler = builder.invoke_handler();
+            move |invoke| {
+                logging::log_invoke(&invoke);
+                handler(invoke)
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
+            logging::log_environment(&app.state::<state::AppState>().environment());
             Ok(())
         })
         .run(tauri::generate_context!())

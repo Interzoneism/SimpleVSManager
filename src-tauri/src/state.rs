@@ -88,6 +88,7 @@ impl AppState {
     /// Runs detection and caches the result.
     pub fn refresh_environment(&self) -> DetectedEnvironment {
         let env = svsm_core::detect_environment(&self.host);
+        crate::logging::log_environment(&env);
         *self.environment.write_safe() = Some(env.clone());
         env
     }

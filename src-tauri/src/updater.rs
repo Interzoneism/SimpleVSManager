@@ -170,7 +170,12 @@ async fn cached_find(app: &AppHandle, force: bool) -> AppResult<Option<Found>> {
             }
         }
     }
-    let found = find_update(&app.package_info().version.to_string()).await?;
+    let current = app.package_info().version.to_string();
+    let found = find_update(&current).await?;
+    match &found {
+        Some(f) => tracing::info!("Update check: Simple VS Manager {} is available (running {current}, installable in the app: {})", f.update.version, f.update.can_install),
+        None => tracing::info!("Update check: {current} is the newest version"),
+    }
     *LAST_CHECK.lock().unwrap() = Some((Instant::now(), found.clone()));
     Ok(found)
 }
@@ -186,7 +191,7 @@ pub async fn manager_update(app: AppHandle, state: State<'_, AppState>) -> AppRe
     match cached_find(&app, false).await {
         Ok(found) => Ok(found.map(|f| f.update)),
         Err(e) => {
-            tracing::info!("{e}");
+            tracing::info!("Update check failed: {e}");
             Ok(None)
         }
     }
@@ -201,7 +206,11 @@ pub async fn install_manager_update(app: AppHandle) -> AppResult<()> {
         return Err(AppError::msg("This update has to be downloaded from the release page."));
     }
     tracing::info!("Installing Simple VS Manager {}", found.update.version);
-    install(&app, &found).await?;
+    if let Err(e) = install(&app, &found).await {
+        tracing::error!("Installing the update failed: {}", e.message);
+        return Err(e);
+    }
+    tracing::info!("Update installed; restarting");
     app.restart();
 }
 

@@ -51,3 +51,19 @@ it("shows the same message once, runs its action and reports dismissal", () => {
   expect(onClick).toHaveBeenCalledOnce();
   expect(onDismiss).toHaveBeenCalledOnce();
 });
+
+it("offers the default action on error toasts that have none", () => {
+  const onClick = vi.fn();
+  toast.setDefaultErrorAction({ label: "Open log", onClick });
+  try {
+    render(<Toaster />);
+    act(() => void toast.error("Broke."));
+    act(() => void toast.info("Fine."));
+    fireEvent.click(screen.getByRole("button", { name: "Open log" }));
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("button", { name: "Open log" })).toHaveLength(1);
+  } finally {
+    toast.setDefaultErrorAction(undefined);
+    toast.clear();
+  }
+});

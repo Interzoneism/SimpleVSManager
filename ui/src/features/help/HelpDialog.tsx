@@ -1,4 +1,4 @@
-import { useOpenUrl } from "../../api";
+import { useOpenKnownFolder, useOpenUrl } from "../../api";
 import { Modal } from "../modlists/Modal";
 import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
@@ -16,10 +16,11 @@ function DiscordLogo({ size = 56 }: { size?: number }) {
   );
 }
 
-/** Just the two places to get help: the Discord and the manager's Mod DB page. */
+/** The places to get help (the Discord and the manager's Mod DB page) and the log to send along. */
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   const openUrl = useOpenUrl();
-  useErrorToast(openUrl.error);
+  const openFolder = useOpenKnownFolder();
+  useErrorToast(openUrl.error ?? openFolder.error);
   return (
     <Modal title="Help" onClose={onClose}>
       <div className="help">
@@ -31,6 +32,11 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
         <button type="button" className="link-button" onClick={() => openUrl.mutate(MANAGER_MODDB_URL)} title={MANAGER_MODDB_URL}>
           <Icon name="external" />Simple VS Manager on the Mod DB
         </button>
+        <p className="help-log">Reporting a problem? The manager's log shows what it did and what went wrong. Attach it to your message.</p>
+        <div className="help-log-actions">
+          <button type="button" onClick={() => openFolder.mutate("appLogFile")}><Icon name="lists" />Open today's log</button>
+          <button type="button" onClick={() => openFolder.mutate("appLogs")}><Icon name="folder" />Open log folder</button>
+        </div>
       </div>
       <div className="modal-actions">
         <span className="header-spacer" />

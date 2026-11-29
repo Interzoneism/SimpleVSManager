@@ -101,6 +101,8 @@ pub enum KnownFolder {
     WorldBackups,
     /// The manager's own log files.
     AppLogs,
+    /// Today's log file of the manager (the newest one), opened in the default text viewer.
+    AppLogFile,
 }
 
 /// Opens one of the detected folders in the system file manager.
@@ -131,6 +133,10 @@ pub fn open_known_folder(app: AppHandle, state: State<'_, AppState>, folder: Kno
             let dir = PathBuf::from(&env.manager_dir.path).join(crate::APP_LOGS_DIR);
             let _ = std::fs::create_dir_all(&dir);
             Some(dir)
+        }
+        KnownFolder::AppLogFile => {
+            let dir = PathBuf::from(&env.manager_dir.path).join(crate::APP_LOGS_DIR);
+            Some(crate::logging::latest_log_file(&dir).unwrap_or(dir))
         }
         KnownFolder::Modlists => {
             let dir = PathBuf::from(&env.manager_dir.path).join(svsm_core::modlists::store::MODLISTS_DIR);
@@ -232,13 +238,16 @@ fn set_active_now(state: &AppState, keys: &[String], active: bool) -> AppResult<
         let (data, _) = state.mod_roots()?;
         let mut settings = ClientSettings::load(&data)?;
         let mut changed = false;
+        let mut names = Vec::new();
         for key in keys {
             let m = state.find_mod(key)?;
             if m.mod_id.trim().is_empty() {
                 continue;
             }
+            names.push(format!("{} {}", m.mod_id, m.version.as_deref().unwrap_or("?")));
             changed |= settings.set_active(&m.mod_id, m.version.as_deref(), active);
         }
+        tracing::info!("Turned {} {} mod(s): {}", if active { "on" } else { "off" }, names.len(), names.join(", "));
         if changed {
             settings.save()?;
             state.note_own_settings_write();
@@ -264,6 +273,7 @@ fn delete_now(state: &AppState, keys: &[String]) -> AppResult<ModList> {
         for key in keys {
             let m = state.find_mod(key)?;
             svsm_core::mods::delete_mod(Path::new(&m.source_path), &search_paths)?;
+            tracing::info!("Moved {} {} to the trash ({})", m.mod_id, m.version.as_deref().unwrap_or("?"), m.source_path);
         }
     }
     state.rescan()?;
@@ -411,6 +421,13 @@ async fn launch_steps<R: tauri::Runtime>(
 
     run.step(LaunchStep::Starting, "Starting Vintage Story")?;
     let extra = world.map(svsm_core::launch::open_world_args).unwrap_or_default();
+    match world {
+        Some(w) => tracing::info!("Launching Vintage Story into world {}", w.display()),
+        None => tracing::info!("Launching Vintage Story"),
+    }
+    if let Some(sc) = &shortcut {
+        tracing::info!("Starting the game through the launch shortcut {} (no arguments can be passed)", sc.display());
+    }
     match (&shortcut, exe, data) {
         (Some(sc), _, _) if state.host.os == svsm_core::platform::Os::Linux && sc.extension().is_some_and(|e| e.eq_ignore_ascii_case("desktop")) => {
             svsm_core::launch::launch_desktop_entry(sc).map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?

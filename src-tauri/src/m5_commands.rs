@@ -57,6 +57,8 @@ pub(crate) async fn run_backup_cancellable<R: tauri::Runtime>(
     cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 ) -> AppResult<BackupSummary> {
     let (data, _) = state.mod_roots()?;
+    let data_display = data.display().to_string();
+    tracing::info!("Backing up the data folder {data_display}");
     let env = state.environment();
     let b = data_backups(state);
     let version = env.game_version.clone();
@@ -78,6 +80,10 @@ pub(crate) async fn run_backup_cancellable<R: tauri::Runtime>(
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))?;
+    match &result {
+        Ok(made) => tracing::info!("Backed up the data folder to {} ({:.1} MB, {} worlds)", made.path, made.size_bytes / 1_048_576.0, made.save_count),
+        Err(e) => tracing::warn!("Backing up the data folder {data_display} failed: {e}"),
+    }
     Ok(result?)
 }
 
@@ -98,6 +104,8 @@ pub async fn restore_data_backup<R: tauri::Runtime>(app: AppHandle<R>, state: St
     let (data, _) = state.mod_roots()?;
     let b = data_backups(&state);
     let app2 = app.clone();
+    tracing::info!("Restoring data backup {id} into {}", data.display());
+    let what = id.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let mut progress = |done: u64, total: u64, label: &str| {
             let pct = if total == 0 { 0.0 } else { done as f64 * 100.0 / total as f64 };
@@ -107,6 +115,7 @@ pub async fn restore_data_backup<R: tauri::Runtime>(app: AppHandle<R>, state: St
     })
     .await
     .map_err(|e| AppError::msg(e.to_string()))??;
+    tracing::info!("Restored data backup {what}");
     let _ = state.rescan();
     Ok(safety_backup)
 }

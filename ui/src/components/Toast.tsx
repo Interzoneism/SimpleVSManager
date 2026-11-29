@@ -41,6 +41,8 @@ const MAX_TOASTS = 5;
 const LEAVE_MS = 180;
 
 let toasts: ToastEntry[] = [];
+/** Offered on error toasts that bring no action of their own (the app sets "Open log"). */
+let defaultErrorAction: ToastAction | undefined;
 let nextId = 1;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -50,6 +52,7 @@ const subscribe = (l: () => void) => {
 };
 
 function show(kind: ToastKind, message: ReactNode, options: ToastOptions = {}): string {
+  if (kind === "error" && !options.action && defaultErrorAction) options = { ...options, action: defaultErrorAction };
   // The same text again (or the same id) refreshes the toast that is already up.
   const existing = toasts.find((t) => !t.leaving && (options.id ? t.id === options.id : t.kind === kind && typeof message === "string" && t.message === message));
   if (existing) {
@@ -86,6 +89,10 @@ export const toast = {
   warning: (message: ReactNode, options?: ToastOptions) => show("warning", message, options),
   error: (message: ReactNode, options?: ToastOptions) => show("error", message, options),
   dismiss,
+  /** Sets the action offered on error toasts that have none (`undefined` = none). */
+  setDefaultErrorAction: (action: ToastAction | undefined) => {
+    defaultErrorAction = action;
+  },
   /** For tests: removes every toast at once. */
   clear: () => {
     toasts = [];
