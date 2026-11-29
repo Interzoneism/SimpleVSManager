@@ -58,8 +58,8 @@ export function Worlds({ os, enabled }: { os: Os; enabled: boolean }) {
   const busy = launch.isPending || restore.isPending || del.isPending || link.isPending;
   const pickable = (lists.data ?? []).filter((l) => l.kind !== "backup" && !l.error);
 
-  const startGame = (w: WorldSummary) =>
-    launch.mutate(w.id, { onSuccess: () => toast.success(`Starting "${w.name}".`, { id: "world-launch" }) });
+  // The launch dialog shows the progress; the list refreshes when it's done.
+  const startGame = (w: WorldSummary) => launch.mutate(w.id);
 
   const play = (w: WorldSummary) => {
     const linked = linkedModlist(w, lists.data);

@@ -11,6 +11,7 @@ import { Worlds } from "./features/worlds/Worlds";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
+import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
 import { useLayoutPreference } from "./components/SplitWorkspace";
@@ -37,6 +38,9 @@ export default function App() {
   const appInfo = useAppInfo();
   const env = useEnvironment();
   const launch = useLaunchGame();
+  const launchProgress = useLaunchProgress();
+  // While the game is being started the rest of the app is locked (covered and not focusable).
+  const locked = !!launchProgress.progress;
   const [tab, setTab] = useState<Tab>("mods");
   const [sidebarCollapsed, setSidebarCollapsed] = useLayoutPreference<boolean>("sidebar", false);
   const managerUpdate = useManagerUpdate();
@@ -131,7 +135,7 @@ export default function App() {
 
   return (
     <div className={`app${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
-      <aside className="sidebar">
+      <aside className="sidebar" inert={locked}>
         <div className="brand">
           <img src="/manager-icon.png" alt="" className="app-icon" />
           <span className="brand-name">Simple VS Manager</span>
@@ -152,7 +156,7 @@ export default function App() {
           </div>
         </nav>
       </aside>
-      <div className="app-content">
+      <div className="app-content" inert={locked}>
         <header className="app-header">
           <button
             type="button"
@@ -246,6 +250,7 @@ export default function App() {
         </main>
       </div>
       {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {launchProgress.progress && <LaunchDialog progress={launchProgress.progress} backupPercent={launchProgress.backupPercent} />}
       <Toaster />
     </div>
   );

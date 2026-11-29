@@ -352,6 +352,12 @@ impl WorldStore {
     /// Copies the world file before a launch and keeps the newest 5 copies. When the world
     /// hasn't changed since the newest copy, that copy is reused instead of making another.
     pub fn backup(&self, save: &Path) -> CoreResult<WorldBackup> {
+        self.backup_with(save, &mut |_, _| {}, &|| false)
+    }
+
+    /// [`Self::backup`] that reports `(copied, total)` bytes and stops when `cancelled` says so
+    /// (the partial copy is removed and the error message is [`CANCELLED`]).
+    pub fn backup_with(&self, save: &Path, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool) -> CoreResult<WorldBackup> {
         let meta = std::fs::metadata(save).map_err(|e| CoreError::io(save, e))?;
         let source_modified = modified_ms(&meta);
         let mut r = self.load(save);
@@ -370,9 +376,9 @@ impl WorldStore {
             n += 1;
         }
         let tmp = dir.join(format!("{file}.partial"));
-        if let Err(e) = std::fs::copy(save, &tmp) {
+        if let Err(e) = copy_with_progress(save, &tmp, meta.len(), progress, cancelled) {
             let _ = std::fs::remove_file(&tmp);
-            return Err(CoreError::io(save, e));
+            return Err(e);
         }
         crate::fsutil::rename_with_retry(&tmp, &dir.join(&file))?;
         let entry = WorldBackup { file, created_ms: now_ms(), size_bytes: meta.len() as f64, source_modified_ms: source_modified };
@@ -515,6 +521,36 @@ impl WorldStore {
     }
 }
 
+/// Error message of a copy stopped by its `cancelled` check.
+pub const CANCELLED: &str = "Cancelled.";
+
+/// Copies in 4 MB chunks, reporting progress and checking `cancelled` between chunks.
+fn copy_with_progress(from: &Path, to: &Path, total: u64, progress: &mut dyn FnMut(u64, u64), cancelled: &dyn Fn() -> bool) -> CoreResult<()> {
+    use std::io::{Read, Write};
+    let mut src = std::fs::File::open(from).map_err(|e| CoreError::io(from, e))?;
+    let mut dst = std::fs::File::create(to).map_err(|e| CoreError::io(to, e))?;
+    let mut buf = vec![0u8; 4 * 1024 * 1024];
+    let mut done = 0u64;
+    progress(0, total);
+    loop {
+        if cancelled() {
+            return Err(io(to, CANCELLED));
+        }
+        let n = src.read(&mut buf).map_err(|e| CoreError::io(from, e))?;
+        if n == 0 {
+            break;
+        }
+        dst.write_all(&buf[..n]).map_err(|e| CoreError::io(to, e))?;
+        done += n as u64;
+        progress(done, total.max(done));
+    }
+    dst.sync_all().map_err(|e| CoreError::io(to, e))?;
+    if let Ok(modified) = std::fs::metadata(from).and_then(|m| m.modified()) {
+        let _ = dst.set_modified(modified);
+    }
+    Ok(())
+}
+
 /// Name of the copy kept by a restore (it can be restored like any other copy).
 pub fn before_restore_file() -> &'static str {
     BEFORE_RESTORE
@@ -610,6 +646,19 @@ mod tests {
         let files = std::fs::read_dir(store.folder(&save)).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "vcdbs")).count();
         assert_eq!(files, MAX_BACKUPS, "old copies are deleted");
         assert_eq!(std::fs::read(store.folder(&save).join(&s.backups[0].file)).unwrap(), b"version 6");
+    }
+
+    #[test]
+    fn cancelled_backup_leaves_nothing_behind() {
+        let (_t, store, save) = setup();
+        let err = store.backup_with(&save, &mut |_, _| {}, &|| true).unwrap_err();
+        assert!(err.to_string().contains(CANCELLED));
+        assert!(store.summary(&save).backups.is_empty());
+        let leftovers = std::fs::read_dir(store.folder(&save)).map(|rd| rd.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".partial")).count()).unwrap_or(0);
+        assert_eq!(leftovers, 0);
+        let mut seen = Vec::new();
+        store.backup_with(&save, &mut |d, t| seen.push((d, t)), &|| false).unwrap();
+        assert_eq!(seen.last(), Some(&(2, 2)));
     }
 
     #[test]

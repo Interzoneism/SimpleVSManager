@@ -68,7 +68,7 @@ fn machine_with(cloud: Option<svsm_core::cloud::CloudConfig>) -> Machine {
     state.rescan().unwrap();
     let app = tauri::test::mock_builder().manage(state).build(tauri::test::mock_context(tauri::test::noop_assets())).unwrap();
     tauri_specta::Builder::<tauri::test::MockRuntime>::new()
-        .events(tauri_specta::collect_events![crate::events::ModsChanged, crate::events::UpdateProgress, crate::events::ModlistProgress, crate::events::BackupProgress])
+        .events(tauri_specta::collect_events![crate::events::ModsChanged, crate::events::UpdateProgress, crate::events::ModlistProgress, crate::events::BackupProgress, crate::events::LaunchProgress])
         .mount_events(&app);
     Machine { _tmp: tmp, data, manager, app }
 }
