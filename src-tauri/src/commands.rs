@@ -94,6 +94,10 @@ pub enum KnownFolder {
     Modlists,
     ModConfig,
     DataBackups,
+    /// `<data>/Saves`, where the worlds are.
+    Saves,
+    /// Copies of worlds taken before launches.
+    WorldBackups,
     /// The manager's own log files.
     AppLogs,
 }
@@ -111,6 +115,12 @@ pub fn open_known_folder(app: AppHandle, state: State<'_, AppState>, folder: Kno
         KnownFolder::Mods => data.map(|d| d.join("Mods")),
         KnownFolder::Logs => data.map(|d| d.join("Logs")),
         KnownFolder::ModConfig => data.map(|d| d.join("ModConfig")),
+        KnownFolder::Saves => data.map(|d| d.join(svsm_core::worlds::SAVES_DIR)),
+        KnownFolder::WorldBackups => {
+            let dir = svsm_core::worlds::WorldStore::new(Path::new(&env.manager_dir.path)).root().to_path_buf();
+            let _ = std::fs::create_dir_all(&dir);
+            Some(dir)
+        }
         KnownFolder::DataBackups => {
             let dir = crate::m5_commands::data_backups(&state).root().to_path_buf();
             let _ = std::fs::create_dir_all(&dir);
@@ -291,6 +301,13 @@ pub fn open_mod_website(app: AppHandle, state: State<'_, AppState>, key: String)
 #[tauri::command]
 #[specta::specta]
 pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, AppState>) -> AppResult<()> {
+    start_game(&app, &state, None).await
+}
+
+/// Starts the game, straight into `world` when one is given (the custom shortcut can't pass
+/// arguments, so then the world is picked in the game). Worlds bookkeeping happens first:
+/// see `world_commands::before_launch`.
+pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState, world: Option<PathBuf>) -> AppResult<()> {
     let env = state.environment();
     let shortcut = env.settings.custom_shortcut();
     if let Some(sc) = &shortcut {
@@ -315,10 +332,12 @@ pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
     };
     if env.settings.auto_data_backups {
         let _run = state.update_lock.lock().await;
-        crate::m5_commands::run_backup(&app, &state)
+        crate::m5_commands::run_backup(app, state)
             .await
             .map_err(|e| AppError::msg(format!("Backup failed, so the game wasn't started: {}", e.message)))?;
     }
+    crate::world_commands::before_launch(state, world.as_deref()).await?;
+    let extra = world.as_deref().map(svsm_core::launch::open_world_args).unwrap_or_default();
     match (&shortcut, exe, data) {
         (Some(sc), _, _) if state.host.os == svsm_core::platform::Os::Linux && sc.extension().is_some_and(|e| e.eq_ignore_ascii_case("desktop")) => {
             svsm_core::launch::launch_desktop_entry(sc).map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?
@@ -327,8 +346,8 @@ pub async fn launch_game<R: tauri::Runtime>(app: AppHandle<R>, state: State<'_, 
             .opener()
             .open_path(sc.display().to_string(), None::<&str>)
             .map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?,
-        (None, Some(_), Some(data)) if flatpak => svsm_core::launch::launch_flatpak(&data)?,
-        (None, Some(exe), Some(data)) => svsm_core::launch::launch_game(state.host.os, Path::new(&exe), &data)?,
+        (None, Some(_), Some(data)) if flatpak => svsm_core::launch::launch_flatpak(&data, &extra)?,
+        (None, Some(exe), Some(data)) => svsm_core::launch::launch_game_with(state.host.os, Path::new(&exe), &data, &extra)?,
         _ => unreachable!("exe and data are set when there is no shortcut"),
     }
     if env.settings.close_after_launch {

@@ -7,6 +7,7 @@ import { ModBrowser } from "./features/browser/ModBrowser";
 import { SetupOverview } from "./features/setup/SetupOverview";
 import { InstalledMods } from "./features/mods/InstalledMods";
 import { Modlists } from "./features/modlists/Modlists";
+import { Worlds } from "./features/worlds/Worlds";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
@@ -17,14 +18,16 @@ import { useLayoutPreference } from "./components/SplitWorkspace";
 // Memoized so a hidden page doesn't re-render whenever the app shell does (tab switches etc.).
 const InstalledModsPage = memo(InstalledMods);
 const ModlistsPage = memo(Modlists);
+const WorldsPage = memo(Worlds);
 const ModBrowserPage = memo(ModBrowser);
 const ConfigEditorPage = memo(ConfigEditor);
 const SetupOverviewPage = memo(SetupOverview);
 
-type Tab = "mods" | "modlists" | "browse" | "configs" | "settings";
+type Tab = "mods" | "modlists" | "worlds" | "browse" | "configs" | "settings";
 const pages: Record<Tab, { title: string; icon: IconName }> = {
   mods: { title: "Installed mods", icon: "library" },
   modlists: { title: "Modlists", icon: "lists" },
+  worlds: { title: "Worlds", icon: "globe" },
   browse: { title: "Browse the Mod DB", icon: "compass" },
   configs: { title: "Mod configs", icon: "config" },
   settings: { title: "Settings", icon: "settings" },
@@ -137,6 +140,7 @@ export default function App() {
           <div className="nav-group">
             <NavButton current={tab} value="mods" onSelect={setTab} />
             <NavButton current={tab} value="modlists" onSelect={setTab} />
+            <NavButton current={tab} value="worlds" onSelect={setTab} />
             <NavButton current={tab} value="browse" onSelect={setTab} />
             <NavButton current={tab} value="configs" onSelect={setTab} />
           </div>
@@ -222,6 +226,9 @@ export default function App() {
                   droppedFile={droppedFile}
                   onDroppedFileHandled={clearDropped}
                 />
+              </Page>
+              <Page tab="worlds" current={tab} visited={visited}>
+                <WorldsPage os={env.data.os} enabled={dataReady} />
               </Page>
               <Page tab="browse" current={tab} visited={visited}>
                 <ModBrowserPage enabled={dataReady} />

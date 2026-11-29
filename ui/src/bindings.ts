@@ -750,6 +750,56 @@ async answerPlaySessions(keys: string[], stop: boolean) : Promise<Result<null, A
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+async listWorlds() : Promise<Result<WorldSummary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("list_worlds") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Links a saved modlist to a world (`None` unlinks). Launching the world from the Worlds page
+ * switches to it first.
+ */
+async linkWorldModlist(id: string, modlist: string | null) : Promise<Result<WorldSummary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_world_modlist", { id, modlist }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Backs up the world, records the launch and starts the game straight into it.
+ */
+async launchWorld(id: string) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("launch_world", { id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Puts a copy of a world back. The world as it was is kept and can be restored the same way.
+ */
+async restoreWorldBackup(id: string, file: string) : Promise<Result<WorldSummary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("restore_world_backup", { id, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async deleteWorldBackup(id: string, file: string) : Promise<Result<WorldSummary[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("delete_world_backup", { id, file }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1065,9 +1115,30 @@ isActive: boolean }
  */
 export type KnownFolder = "manager" | "data" | "game" | "mods" | "logs" | "modlists" | "modConfig" | "dataBackups" | 
 /**
+ * `<data>/Saves`, where the worlds are.
+ */
+"saves" | 
+/**
+ * Copies of worlds taken before launches.
+ */
+"worldBackups" | 
+/**
  * The manager's own log files.
  */
 "appLogs"
+/**
+ * One mod as it was switched on for a launch.
+ */
+export type LaunchMod = { modId: string; name: string; version: string | null }
+export type LaunchSource = 
+/**
+ * Started from the Worlds page, straight into this world.
+ */
+"worlds" | 
+/**
+ * Started with the header button; the world was opened from the game's own menu.
+ */
+"game"
 export type LoadMode = 
 /**
  * Make the installed mods match the list: install missing mods, switch versions, set
@@ -1114,6 +1185,23 @@ notes: string | null;
  * True when "Update and restart" can do it in place; false = download it yourself.
  */
 canInstall: boolean }
+export type MatchStatus = 
+/**
+ * Same mods and versions.
+ */
+"exact" | 
+/**
+ * Same mods, some at older versions than the modlist has.
+ */
+"olderVersions" | 
+/**
+ * Same mods, some at newer versions than the modlist has.
+ */
+"newerVersions" | 
+/**
+ * Same mods, some older and some newer.
+ */
+"mixedVersions"
 export type MigrationReport = { 
 /**
  * Names of the modlists moved to the new project.
@@ -1234,6 +1322,10 @@ export type ModSourceKind = "folder" | "zip" |
  */
 "assembly"
 export type ModlistKind = "modlist" | "backup" | "group"
+/**
+ * The saved modlist a launch's mods correspond to.
+ */
+export type ModlistMatch = { modlistId: string; name: string; status: MatchStatus; differences: VersionDifference[] }
 /**
  * What the Mod DB and the mod library know about one mod of a modlist.
  */
@@ -1620,6 +1712,19 @@ longSessions: number;
  * `modid|version|game version` -> long sessions it was active in.
  */
 mods: Partial<{ [key in string]: number }> }
+export type VersionDifference = { modId: string; name: string; 
+/**
+ * Version the world was played with.
+ */
+used: string; 
+/**
+ * Version in the modlist.
+ */
+listed: string; 
+/**
+ * `used` is older than `listed`.
+ */
+older: boolean }
 export type VoteOption = "fullyFunctional" | "noIssuesSoFar" | "someIssuesButWorks" | "notFunctional" | "crashesOrFreezesGame"
 export type VoteSummary = { fullyFunctional: number; noIssuesSoFar: number; someIssuesButWorks: number; notFunctional: number; crashesOrFreezesGame: number; 
 /**
@@ -1627,6 +1732,54 @@ export type VoteSummary = { fullyFunctional: number; noIssuesSoFar: number; some
  */
 problemComments: string[]; myVote: VoteOption | null; myComment: string | null; fetchedMs: number }
 
+/**
+ * A copy of the world file.
+ */
+export type WorldBackup = { file: string; createdMs: number; sizeBytes: number; 
+/**
+ * Last modified time of the world file when it was copied (to skip identical copies).
+ */
+sourceModifiedMs: number | null }
+/**
+ * One launch of a world.
+ */
+export type WorldLaunch = { atMs: number; source: LaunchSource; gameVersion: string | null; 
+/**
+ * The modlist linked to the world when it was launched.
+ */
+linkedModlist: string | null; mods: LaunchMod[]; 
+/**
+ * File name of the copy taken before this launch.
+ */
+backup: string | null; 
+/**
+ * The saved modlist these mods correspond to (worked out when listed, never stored).
+ */
+matched: ModlistMatch | null }
+/**
+ * A save file with what the manager knows about it.
+ */
+export type WorldSummary = { 
+/**
+ * Folder name under `World Backups`; also the id the UI passes back.
+ */
+id: string; name: string; fileName: string; path: string; sizeBytes: number; modifiedMs: number | null; linkedModlist: string | null; 
+/**
+ * Newest first, at most 5.
+ */
+launches: WorldLaunch[]; 
+/**
+ * Newest first, at most 5.
+ */
+backups: WorldBackup[]; 
+/**
+ * Size of all copies of this world.
+ */
+backupsBytes: number; 
+/**
+ * A copy from before the last restore exists.
+ */
+hasBeforeRestore: boolean }
 /** tauri-specta globals **/
 
 import {

@@ -20,6 +20,9 @@ interface Props {
     /** The switch finished without needing a decision; `report` is null when nothing had to change. */
     onDone: (report: ApplyReport | null) => void;
   };
+  /** Runs once the list is loaded without problems (or right away when nothing had to change),
+   * e.g. starting the game in a world. Shown as a button on a report with problems. */
+  afterLoad?: { label: string; run: (report: ApplyReport | null) => void };
   onShowBackup: (id: string) => void;
   onClose: () => void;
 }
@@ -31,7 +34,7 @@ const MODES: { mode: LoadMode; label: string; hint: string }[] = [
 ];
 
 /** Shows what loading a modlist will change, runs it with progress, then shows the outcome. */
-export function LoadModlistDialog({ os, source, kind, title, initialMode, quickSwitch, onShowBackup, onClose }: Props) {
+export function LoadModlistDialog({ os, source, kind, title, initialMode, quickSwitch, afterLoad, onShowBackup, onClose }: Props) {
   const [mode, setMode] = useState<LoadMode>(initialMode ?? defaultMode(kind));
   const [importConfigs, setImportConfigs] = useState(quickSwitch?.preference !== "keep-configs");
   const [remember, setRemember] = useState(!!quickSwitch && quickSwitch.preference !== "review");
@@ -87,7 +90,11 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
       const rememberConfigs = p.configFiles.length > 0 ? importConfigs : quickSwitch.preference === "use-list-configs";
       quickSwitch.onRemember(remember ? (rememberConfigs ? "use-list-configs" : "keep-configs") : "review");
     }
-    apply.mutate({ source, mode, importConfigs });
+    apply.mutate({ source, mode, importConfigs }, {
+      onSuccess: (result) => {
+        if (afterLoad && !result.cancelled && result.failures.length === 0) afterLoad.run(result);
+      },
+    });
   };
 
   if (report) {
@@ -122,6 +129,9 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
             </button>
           )}
           <span className="header-spacer" />
+          {afterLoad && !report.cancelled && (
+            <button type="button" onClick={() => afterLoad.run(report)}><Icon name="play" />{afterLoad.label}</button>
+          )}
           <button type="button" className="primary" onClick={onClose}><Icon name="close" />Close</button>
         </div>
       </Modal>
@@ -230,7 +240,10 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
         ) : (
           <>
             <button type="button" onClick={onClose}><Icon name="close" />Cancel</button>
-            {!checkingQuick && <button
+            {!checkingQuick && afterLoad && plan && lines.length === 0 && (
+              <button type="button" className="primary" onClick={() => afterLoad.run(null)}><Icon name="play" />{afterLoad.label}</button>
+            )}
+            {!checkingQuick && !(afterLoad && plan && lines.length === 0) && <button
               type="button"
               className="primary"
               disabled={!plan || lines.length === 0}

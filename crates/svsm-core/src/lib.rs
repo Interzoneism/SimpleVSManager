@@ -24,6 +24,7 @@ pub mod sessions;
 pub mod settings;
 pub mod sync;
 pub mod version;
+pub mod worlds;
 
 pub use environment::{detect_environment, detect_environment_with, DetectedEnvironment, DetectedPath, PathSource};
 pub use settings::Settings;

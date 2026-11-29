@@ -13,12 +13,22 @@ const APPIMAGE_ENV: &[&str] = &["APPIMAGE", "APPDIR", "OWD", "ARGV0", "LD_LIBRAR
 
 /// Builds the launch command for a game executable.
 pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
+    game_command_with(os, executable, data_dir, &[])
+}
+
+/// The game's arguments to open a world straight away (`--openWorld <save file>`).
+pub fn open_world_args(save: &Path) -> Vec<std::ffi::OsString> {
+    vec!["--openWorld".into(), save.as_os_str().to_owned()]
+}
+
+/// [`game_command`] with extra game arguments (such as [`open_world_args`]).
+pub fn game_command_with(os: Os, executable: &Path, data_dir: &Path, extra: &[std::ffi::OsString]) -> Command {
     // macOS: start the bundle through LaunchServices (`open`), so Gatekeeper, the Dock and
     // App Translocation treat it like a normal app start.
     if os == Os::Macos {
         if let Some(bundle) = app_bundle_of(executable) {
             let mut cmd = Command::new("/usr/bin/open");
-            cmd.arg("-a").arg(bundle).arg("--args").arg("--dataPath").arg(data_dir);
+            cmd.arg("-a").arg(bundle).arg("--args").arg("--dataPath").arg(data_dir).args(extra);
             cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
             return cmd;
         }
@@ -27,7 +37,7 @@ pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
     if let Some(dir) = executable.parent() {
         cmd.current_dir(dir);
     }
-    cmd.arg("--dataPath").arg(data_dir);
+    cmd.arg("--dataPath").arg(data_dir).args(extra);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
 
     if os == Os::Linux && std::env::var_os("APPIMAGE").is_some() {
@@ -49,11 +59,16 @@ fn app_bundle_of(executable: &Path) -> Option<&Path> {
 
 /// Launches the game and returns without waiting. The child keeps running if we exit.
 pub fn launch_game(os: Os, executable: &Path, data_dir: &Path) -> CoreResult<()> {
+    launch_game_with(os, executable, data_dir, &[])
+}
+
+/// [`launch_game`] with extra game arguments.
+pub fn launch_game_with(os: Os, executable: &Path, data_dir: &Path, extra: &[std::ffi::OsString]) -> CoreResult<()> {
     if !executable.is_file() {
         return Err(CoreError::io(executable, std::io::Error::new(std::io::ErrorKind::NotFound, "game executable not found")));
     }
     std::fs::create_dir_all(data_dir).map_err(|e| CoreError::io(data_dir, e))?;
-    game_command(os, executable, data_dir).spawn().map(|_| ()).map_err(|e| CoreError::io(executable, e))
+    game_command_with(os, executable, data_dir, extra).spawn().map(|_| ()).map_err(|e| CoreError::io(executable, e))
 }
 
 /// Flathub id of the Vintage Story Flatpak.
@@ -71,8 +86,13 @@ pub fn flatpak_installed(host: &crate::HostEnv) -> bool {
 
 /// The command that starts the Flatpak with our data folder.
 pub fn flatpak_command(data_dir: &Path) -> Command {
+    flatpak_command_with(data_dir, &[])
+}
+
+/// [`flatpak_command`] with extra game arguments.
+pub fn flatpak_command_with(data_dir: &Path, extra: &[std::ffi::OsString]) -> Command {
     let mut cmd = Command::new("flatpak");
-    cmd.arg("run").arg(FLATPAK_ID).arg("--dataPath").arg(data_dir);
+    cmd.arg("run").arg(FLATPAK_ID).arg("--dataPath").arg(data_dir).args(extra);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     if std::env::var_os("APPIMAGE").is_some() {
         for key in APPIMAGE_ENV {
@@ -84,9 +104,9 @@ pub fn flatpak_command(data_dir: &Path) -> Command {
 }
 
 /// Starts the Flatpak version of the game.
-pub fn launch_flatpak(data_dir: &Path) -> CoreResult<()> {
+pub fn launch_flatpak(data_dir: &Path, extra: &[std::ffi::OsString]) -> CoreResult<()> {
     std::fs::create_dir_all(data_dir).map_err(|e| CoreError::io(data_dir, e))?;
-    flatpak_command(data_dir).spawn().map(|_| ()).map_err(|e| CoreError::io(Path::new("flatpak"), e))
+    flatpak_command_with(data_dir, extra).spawn().map(|_| ()).map_err(|e| CoreError::io(Path::new("flatpak"), e))
 }
 
 /// Linux: starts a `.desktop` shortcut with `gio launch` (opening it would usually show it
@@ -143,6 +163,16 @@ mod tests {
         // A plain executable still starts directly.
         let cmd = game_command(Os::Macos, Path::new("/games/vs/Vintagestory"), Path::new("/data"));
         assert_eq!(cmd.get_program(), "/games/vs/Vintagestory");
+    }
+
+    #[test]
+    fn open_world_adds_the_save_file() {
+        let save = Path::new("/data/Saves/My World.vcdbs");
+        let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().to_string()).collect();
+        assert_eq!(args, ["--dataPath", "/data", "--openWorld", "/data/Saves/My World.vcdbs"]);
+        let cmd = flatpak_command_with(Path::new("/data"), &open_world_args(save));
+        assert_eq!(cmd.get_args().count(), 6);
     }
 
     #[test]

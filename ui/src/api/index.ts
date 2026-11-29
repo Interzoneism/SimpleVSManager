@@ -30,6 +30,7 @@ import {
   type Result,
   type UpdateProgress,
   type UpdateRequest,
+  type WorldSummary,
 } from "../bindings";
 
 /** Unwraps a tauri-specta Result, throwing the backend error so React Query can catch it. */
@@ -51,6 +52,7 @@ export const queryKeys = {
   managerUpdate: ["managerUpdate"] as const,
   modlists: ["modlists"] as const,
   saveDefaults: ["modlistSaveDefaults"] as const,
+  worlds: ["worlds"] as const,
 };
 
 export function useAppInfo() {
@@ -187,6 +189,7 @@ export function useLaunchGame() {
   return useMutation({
     mutationFn: () => unwrap(commands.launchGame()),
     onError: () => void client.invalidateQueries({ queryKey: queryKeys.environment }),
+    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.worlds }),
   });
 }
 
@@ -736,3 +739,37 @@ export const useMorePreferences = () =>
   useEnvironmentMutation<Partial<MorePreferences>>((p) =>
     commands.updateMorePreferences({ theme: null, verboseLogging: null, autoDataBackups: null, maxDataBackups: null, dataBackupLocation: null, ...p }),
   );
+
+// --- Worlds (save games) ------------------------------------------------------------------------
+
+export function useWorlds(enabled = true) {
+  return useQuery({ queryKey: queryKeys.worlds, queryFn: () => unwrap(commands.listWorlds()), enabled });
+}
+
+/** Mutation whose result replaces the world list. */
+function useWorldMutation<A>(fn: (a: A) => Promise<WorldSummary[]>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (worlds) => client.setQueryData(queryKeys.worlds, worlds),
+  });
+}
+
+export const useLinkWorldModlist = () =>
+  useWorldMutation((a: { id: string; modlist: string | null }) => unwrap(commands.linkWorldModlist(a.id, a.modlist)));
+export const useRestoreWorldBackup = () =>
+  useWorldMutation((a: { id: string; file: string }) => unwrap(commands.restoreWorldBackup(a.id, a.file)));
+export const useDeleteWorldBackup = () =>
+  useWorldMutation((a: { id: string; file: string }) => unwrap(commands.deleteWorldBackup(a.id, a.file)));
+
+/** Backs up the world, records the launch and starts the game in it. */
+export function useLaunchWorld() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(commands.launchWorld(id)),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.worlds });
+      void client.invalidateQueries({ queryKey: queryKeys.environment });
+    },
+  });
+}
