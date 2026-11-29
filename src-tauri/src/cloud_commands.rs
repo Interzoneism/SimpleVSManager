@@ -56,6 +56,8 @@ pub(crate) async fn fetch_online(state: &AppState, registry_id: &str) -> AppResu
         .ok_or_else(|| AppError::msg("That online modlist no longer exists."))?;
     let mut list = modlists::parse_modlist(&content.to_string()).map_err(AppError::msg)?;
     list.online_subscription = None;
+    // Lists published from 2.x can still carry disabled mods.
+    list.drop_disabled_mods();
     Ok((entry, list))
 }
 

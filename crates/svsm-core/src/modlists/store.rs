@@ -154,8 +154,16 @@ fn has_ext(path: &Path, ext: &str) -> bool {
     path.extension().is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case(ext))
 }
 
-/// Reads a modlist from a `.json` or `.pdf` file anywhere (imports, drag and drop).
+/// Reads a modlist from a `.json` or `.pdf` file anywhere (imports, drag and drop, saved
+/// modlists, group members). Mods a 2.x list marks as disabled are skipped.
 pub fn read_modlist_file(path: &Path) -> CoreResult<Modlist> {
+    let mut list = read_modlist_file_raw(path)?;
+    list.drop_disabled_mods();
+    Ok(list)
+}
+
+/// Reads a modlist file as it is, disabled mods included (backups).
+fn read_modlist_file_raw(path: &Path) -> CoreResult<Modlist> {
     if has_ext(path, "pdf") {
         return pdf::read_pdf(path);
     }
@@ -355,7 +363,8 @@ impl ModlistStore {
             }
             return Ok(LoadedModlist { id: id.to_string(), kind, modlist: merged.modlist, conflicts: merged.conflicts });
         }
-        Ok(LoadedModlist { id: id.to_string(), kind, modlist: read_modlist_file(&path)?, conflicts: Vec::new() })
+        let modlist = if kind == ModlistKind::Backup { read_modlist_file_raw(&path)? } else { read_modlist_file(&path)? };
+        Ok(LoadedModlist { id: id.to_string(), kind, modlist, conflicts: Vec::new() })
     }
 
     fn write(&self, path: &Path, text: &str) -> CoreResult<()> {
@@ -661,6 +670,24 @@ mod tests {
         let pdf = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/modlists/svsm-2.3.0-with-configs.pdf");
         let id = s.import(&pdf, false).unwrap();
         assert_eq!(id, "Modlists/Golden list ä.json");
-        assert_eq!(s.load(&id).unwrap().modlist.config_files().len(), 2);
+        // The 2.x list has one disabled mod: it is skipped along with its config.
+        let loaded = s.load(&id).unwrap().modlist;
+        assert_eq!(loaded.entries().len(), 1);
+        assert!(loaded.entries().iter().all(|m| m.is_active != Some(false)));
+        assert_eq!(loaded.config_files().len(), 1);
+    }
+
+    #[test]
+    fn saved_modlists_skip_disabled_mods_but_backups_keep_them() {
+        let t = tempfile::tempdir().unwrap();
+        let s = ModlistStore::new(t.path());
+        let mut l = list("L", &["a", "b"]);
+        l.mods.as_mut().unwrap()[1].is_active = Some(false);
+        let id = s.save(ModlistKind::Modlist, "L", &l, false).unwrap();
+        let ids: Vec<_> = s.load(&id).unwrap().modlist.entries().iter().map(|m| m.id().unwrap().to_string()).collect();
+        assert_eq!(ids, ["a"]);
+        assert_eq!(s.summary(&id).unwrap().mods.len(), 1);
+        let backup = s.snapshot("Test", l).unwrap();
+        assert_eq!(s.load(&backup).unwrap().modlist.entries().len(), 2, "backups restore the exact on/off state");
     }
 }
