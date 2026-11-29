@@ -42,7 +42,10 @@ pub(crate) fn snapshot_installed(state: &AppState, trigger: &str, extra_configs:
     let env = state.environment();
     let meta = ModlistMeta { name: trigger.into(), game_version: env.game_version.clone(), ..Default::default() };
     match store(state).snapshot(trigger, from_installed(&mods, meta, extra_configs)) {
-        Ok(id) => Some(id),
+        Ok(id) => {
+            tracing::info!("Saved the {} installed mods as backup modlist {id} ({trigger})", mods.len());
+            Some(id)
+        }
         Err(e) => {
             tracing::warn!("Could not save a backup of the installed mods: {e}");
             None
@@ -707,6 +710,20 @@ pub(crate) async fn run_apply<R: tauri::Runtime>(
     state.rescan()?;
     let mut plan = modlists::plan(&list, &installed(state), mode, import_configs);
     protect_game_folder(state, &mut plan);
+    let from = source.id.as_deref().or(source.file.as_deref()).or(source.online.as_deref()).unwrap_or("?");
+    tracing::info!(
+        "Loading modlist '{}' ({from}, {mode:?}): {} to remove, {} version changes, {} to install, {} on/off states, {} config files, {} skipped",
+        list.name.as_deref().unwrap_or("unnamed"),
+        plan.remove.len(),
+        plan.change_version.len(),
+        plan.install.len(),
+        plan.states.len(),
+        plan.configs.len(),
+        plan.skipped.len(),
+    );
+    for s in &plan.skipped {
+        tracing::info!("  skipped: {s}");
+    }
     let mut report = ApplyReport { skipped: plan.skipped.clone(), ..Default::default() };
     if plan.is_empty() {
         report.list = Some(current_list(state)?);
@@ -845,6 +862,20 @@ pub(crate) async fn run_apply<R: tauri::Runtime>(
         report.failures.extend(errors.into_iter().map(|e| format!("Config {e}")));
     }
 
+    tracing::info!(
+        "Modlist loaded: {} installed, {} versions changed, {} removed ({} into the mod library), {} switched on/off, {} config files written{}, backup {}",
+        report.installed,
+        report.changed,
+        report.removed,
+        report.to_library,
+        report.toggled,
+        report.configs_written,
+        if report.cancelled { ", cancelled" } else { "" },
+        report.backup_id.as_deref().unwrap_or("none"),
+    );
+    for f in &report.failures {
+        tracing::warn!("  failed: {f}");
+    }
     state.rescan()?;
     prune_cache(state, &db, &env);
     report.list = Some(current_list(state)?);

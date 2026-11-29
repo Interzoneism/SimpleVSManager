@@ -236,6 +236,7 @@ export function AppearanceSettings({ env }: { env: DetectedEnvironment }) {
         Detailed logging (after restart)
       </label>
       <div className="setting-row">
+        <button type="button" onClick={() => openFolder.mutate("appLogFile")}><Icon name="lists" />Open today's log</button>
         <button type="button" onClick={() => openFolder.mutate("appLogs")}><Icon name="folder" />Open log folder</button>
       </div>
     </section>

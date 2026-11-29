@@ -800,6 +800,12 @@ async deleteWorldBackup(id: string, file: string) : Promise<Result<WorldSummary[
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Writes a message from the window's own code (script errors, crashes of a page) to the log.
+ */
+async logFromUi(level: UiLogLevel, message: string) : Promise<void> {
+    await TAURI_INVOKE("log_from_ui", { level, message });
 }
 }
 
@@ -1125,7 +1131,11 @@ export type KnownFolder = "manager" | "data" | "game" | "mods" | "logs" | "modli
 /**
  * The manager's own log files.
  */
-"appLogs"
+"appLogs" | 
+/**
+ * Today's log file of the manager (the newest one), opened in the default text viewer.
+ */
+"appLogFile"
 /**
  * One mod as it was switched on for a launch.
  */
@@ -1673,6 +1683,10 @@ export type SuggestionHint = { score: number;
  */
 together: number }
 export type TagCount = { name: string; count: number }
+/**
+ * How bad a message from the window is.
+ */
+export type UiLogLevel = "error" | "warn" | "info"
 export type UpdateOffer = { version: string; compatible: boolean; message: string }
 export type UpdateOutcome = { key: string; modId: string; name: string; ok: boolean; fromVersion: string | null; toVersion: string | null; message: string | null }
 /**
@@ -1731,7 +1745,6 @@ export type VoteSummary = { fullyFunctional: number; noIssuesSoFar: number; some
  * Comments from "not functional" and "crashes" reports.
  */
 problemComments: string[]; myVote: VoteOption | null; myComment: string | null; fetchedMs: number }
-
 /**
  * A copy of the world file.
  */
@@ -1747,15 +1760,15 @@ export type WorldLaunch = { atMs: number; source: LaunchSource; gameVersion: str
 /**
  * The modlist linked to the world when it was launched.
  */
-linkedModlist: string | null; mods: LaunchMod[]; 
+linkedModlist?: string | null; mods: LaunchMod[]; 
 /**
  * File name of the copy taken before this launch.
  */
-backup: string | null; 
+backup?: string | null; 
 /**
  * The saved modlist these mods correspond to (worked out when listed, never stored).
  */
-matched: ModlistMatch | null }
+matched?: ModlistMatch | null }
 /**
  * A save file with what the manager knows about it.
  */
@@ -1780,6 +1793,7 @@ backupsBytes: number;
  * A copy from before the last restore exists.
  */
 hasBeforeRestore: boolean }
+
 /** tauri-specta globals **/
 
 import {

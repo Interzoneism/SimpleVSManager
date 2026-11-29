@@ -408,7 +408,10 @@ pub async fn update_mods(app: AppHandle, state: State<'_, AppState>, requests: V
         let result = update_one(&app, &state, &db, &env, &m, r.version.as_deref()).await;
         let (ok, to_version, message) = match result {
             Ok(v) => (true, Some(v), None),
-            Err(e) => (false, None, Some(e.message)),
+            Err(e) => {
+                tracing::warn!("Updating {} failed: {}", m.mod_id, e.message);
+                (false, None, Some(e.message))
+            }
         };
         emit(&app, &m.key, if ok { UpdateStage::Done } else { UpdateStage::Failed }, None, message.clone());
         if !ok && message.as_deref() == Some("Cancelled.") {
@@ -424,6 +427,8 @@ pub async fn update_mods(app: AppHandle, state: State<'_, AppState>, requests: V
             message,
         });
     }
+    let done = outcomes.iter().filter(|o| o.ok).count();
+    tracing::info!("Mod updates finished: {done} of {} done{}", outcomes.len(), if cancelled { ", cancelled" } else { "" });
     state.rescan()?;
     prune_cache(&state, &db, &env);
     Ok(UpdateReport { outcomes, cancelled, list: current_list(&state)? })
@@ -512,12 +517,14 @@ async fn obtain<R: tauri::Runtime>(
     if let Some(v) = version {
         if let Some(path) = db.cached_mods().locate(mod_id, v, None) {
             if moddb::install::validate_archive(&path).is_ok() {
+                tracing::info!("Using {mod_id} {v} from the mod library ({})", path.display());
                 let name = path.file_name().map(|n| n.to_string_lossy().to_string());
                 return Ok((path, false, v.to_string(), name));
             }
         }
     }
     let release = release_for(db, env, mod_id, installed_version, version).await?;
+    tracing::info!("Downloading {mod_id} {} from {}", release.version, release.download_url);
     let (archive, temporary) = fetch(app, state, db, env, key, mod_id, &release).await?;
     Ok((archive, temporary, release.version, release.file_name))
 }
@@ -563,6 +570,11 @@ pub(crate) async fn update_one<R: tauri::Runtime>(
     if temporary {
         let _ = std::fs::remove_file(&archive);
     }
+    let from = m.version.as_deref().unwrap_or("?");
+    match &result {
+        Ok(_) => tracing::info!("Installed {} {new_version} in place of {from} ({})", m.mod_id, m.source_path),
+        Err(e) => tracing::warn!("Could not install {} {new_version} in place of {from}: {e}", m.mod_id),
+    }
     result?;
     Ok(new_version)
 }
@@ -595,6 +607,10 @@ pub(crate) async fn install_new<R: tauri::Runtime>(
     };
     if temporary {
         let _ = std::fs::remove_file(&archive);
+    }
+    match &r {
+        Ok(_) => tracing::info!("Installed {mod_id} {new_version} into {}", data.join("Mods").display()),
+        Err(e) => tracing::warn!("Could not install {mod_id} {new_version}: {e}"),
     }
     r?;
     Ok(new_version)

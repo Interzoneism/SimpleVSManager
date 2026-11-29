@@ -73,6 +73,7 @@ pub(crate) async fn before_launch(state: &AppState, world: Option<&Path>) -> App
                 .await
                 .map_err(|e| AppError::msg(e.to_string()))?
                 .map_err(|e| AppError::msg(format!("Couldn't back up the world, so the game wasn't started: {e}")))?;
+            tracing::info!("Backed up world {} as {}", save.display(), backup.file);
             let linked = s.load(save).linked_modlist;
             s.record_launch(
                 save,
@@ -99,7 +100,7 @@ pub(crate) async fn before_launch(state: &AppState, world: Option<&Path>) -> App
                     match result {
                         Ok(Err(e)) => tracing::warn!("Could not back up the latest world before launching: {e}"),
                         Err(e) => tracing::warn!("Could not back up the latest world before launching: {e}"),
-                        Ok(Ok(_)) => {}
+                        Ok(Ok(b)) => tracing::info!("Backed up the most recently played world as {}", b.file),
                     }
                 }
             }
@@ -145,9 +146,11 @@ pub async fn restore_world_backup(state: State<'_, AppState>, id: String, file: 
     state.ensure_game_closed()?;
     let save = save_for(&state, &id)?;
     let root = state.manager_dir();
+    tracing::info!("Restoring world {} from its copy {file}", save.display());
     tauri::async_runtime::spawn_blocking(move || WorldStore::new(&root).restore(&save, &file))
         .await
         .map_err(|e| AppError::msg(e.to_string()))??;
+    tracing::info!("World restored");
     summaries(&state)
 }
 
