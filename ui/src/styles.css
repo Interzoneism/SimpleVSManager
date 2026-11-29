@@ -1323,3 +1323,8 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 .crash-screen h1 { margin: 0; font-size: 1.4rem; }
 .crash-screen p { margin: 0; }
 .crash-actions { display: flex; gap: 8px; }
+
+/* --- Launch dialog --- */
+.launch-progress { min-width: min(420px, 80vw); }
+.launch-progress progress { width: 100%; }
+.launch-started { display: flex; align-items: center; gap: 6px; color: var(--palette-success); }

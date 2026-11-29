@@ -181,6 +181,7 @@ const QUIET_COMMANDS: &[&str] = &[
     "open_known_folder",
     "log_from_ui",
     "cancel_updates",
+    "cancel_launch",
 ];
 
 /// Arguments not worth writing (large or private text).

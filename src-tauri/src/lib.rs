@@ -6,6 +6,7 @@ mod deps_commands;
 mod error;
 mod events;
 mod logging;
+mod launch_run;
 mod m5_commands;
 mod moddb_commands;
 mod modlist_commands;
@@ -40,6 +41,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::reveal_mod,
             commands::open_mod_website,
             commands::launch_game::<tauri::Wry>,
+            commands::cancel_launch,
             commands::set_custom_shortcut,
             commands::move_manager_folder,
             commands::restart_app,
@@ -106,7 +108,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             world_commands::delete_world_backup,
             logging::log_from_ui,
         ])
-        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress])
+        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress])
 }
 
 pub fn typescript_exporter() -> specta_typescript::Typescript {

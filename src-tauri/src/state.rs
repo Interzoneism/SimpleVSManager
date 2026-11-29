@@ -44,6 +44,10 @@ pub struct AppState {
     /// Serialises update/install runs.
     pub update_lock: tokio::sync::Mutex<()>,
     pub cancel_updates: AtomicBool,
+    /// Set by `cancel_launch`; checked between launch steps and during backups.
+    pub cancel_launch: Arc<AtomicBool>,
+    /// A launch is being prepared (only one at a time).
+    pub launching: AtomicBool,
     /// Until when the watcher ignores clientsettings.json changes, because we wrote it
     /// ourselves and already returned the rescanned list.
     pub own_settings_write_until: Mutex<Option<std::time::Instant>>,
@@ -73,6 +77,8 @@ impl AppState {
             cloud: Mutex::new(None),
             update_lock: tokio::sync::Mutex::new(()),
             cancel_updates: AtomicBool::new(false),
+            cancel_launch: Arc::new(AtomicBool::new(false)),
+            launching: AtomicBool::new(false),
             own_settings_write_until: Mutex::new(None),
             game_probe: RwLock::new(Arc::new(svsm_core::game_process::find_running_game)),
             recovered: AtomicBool::new(false),

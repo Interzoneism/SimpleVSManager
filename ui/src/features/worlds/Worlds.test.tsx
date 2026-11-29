@@ -48,7 +48,7 @@ describe("Worlds", () => {
       disconnect() {}
     });
     vi.mocked(commands.listWorlds).mockResolvedValue({ status: "ok", data: [home] });
-    vi.mocked(commands.launchWorld).mockResolvedValue({ status: "ok", data: null });
+    vi.mocked(commands.launchWorld).mockResolvedValue({ status: "ok", data: true });
   });
 
   it("shows the linked modlist, older versions and plays straight away when the mods match", async () => {

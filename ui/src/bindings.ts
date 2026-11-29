@@ -134,13 +134,19 @@ async openModWebsite(key: string) : Promise<Result<null, AppError>> {
  * Starts Vintage Story with `--dataPath`, or through the custom shortcut when one is set (as
  * 2.x does). Closes the manager afterwards if that setting is on.
  */
-async launchGame() : Promise<Result<null, AppError>> {
+async launchGame() : Promise<Result<boolean, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("launch_game") };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Stops a launch that is still getting ready (backups). Too late once the game is starting.
+ */
+async cancelLaunch() : Promise<void> {
+    await TAURI_INVOKE("cancel_launch");
 },
 /**
  * Sets (or with `None` clears) the custom shortcut used to start the game.
@@ -772,9 +778,10 @@ async linkWorldModlist(id: string, modlist: string | null) : Promise<Result<Worl
 }
 },
 /**
- * Backs up the world, records the launch and starts the game straight into it.
+ * Backs up the world, starts the game straight into it and records the launch. `false` when
+ * the user cancelled before the game started.
  */
-async launchWorld(id: string) : Promise<Result<null, AppError>> {
+async launchWorld(id: string) : Promise<Result<boolean, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("launch_world", { id }) };
 } catch (e) {
@@ -814,11 +821,13 @@ async logFromUi(level: UiLogLevel, message: string) : Promise<void> {
 
 export const events = __makeEvents__<{
 backupProgress: BackupProgress,
+launchProgress: LaunchProgress,
 modlistProgress: ModlistProgress,
 modsChanged: ModsChanged,
 updateProgress: UpdateProgress
 }>({
 backupProgress: "backup-progress",
+launchProgress: "launch-progress",
 modlistProgress: "modlist-progress",
 modsChanged: "mods-changed",
 updateProgress: "update-progress"
@@ -1140,6 +1149,18 @@ export type KnownFolder = "manager" | "data" | "game" | "mods" | "logs" | "modli
  * One mod as it was switched on for a launch.
  */
 export type LaunchMod = { modId: string; name: string; version: string | null }
+/**
+ * What a game launch is doing, for the launch dialog.
+ */
+export type LaunchProgress = { stage: LaunchStage; stepKind: LaunchStep; step: number; total: number; label: string; 
+/**
+ * The world being started, if any.
+ */
+world: string | null; percent: number | null; 
+/**
+ * Cancelling is still possible (until the game itself is started).
+ */
+canCancel: boolean }
 export type LaunchSource = 
 /**
  * Started from the Worlds page, straight into this world.
@@ -1149,6 +1170,28 @@ export type LaunchSource =
  * Started with the header button; the world was opened from the game's own menu.
  */
 "game"
+export type LaunchStage = 
+/**
+ * Getting ready; `step` of `total` is running.
+ */
+"running" | 
+/**
+ * The game was started.
+ */
+"started" | 
+/**
+ * Stopped by the user before the game was started; nothing was left half done.
+ */
+"cancelled" | 
+/**
+ * Something went wrong (the error is returned by the command too).
+ */
+"failed"
+export type LaunchStep = "checkingMods" | 
+/**
+ * Data folder backup ("Back up before every launch"); its percent comes as `BackupProgress`.
+ */
+"dataBackup" | "worldBackup" | "starting"
 export type LoadMode = 
 /**
  * Make the installed mods match the list: install missing mods, switch versions, set

@@ -47,6 +47,15 @@ pub async fn list_data_backups(state: State<'_, AppState>) -> AppResult<DataBack
 
 /// Runs a backup on a worker thread, emitting `BackupProgress`, then prunes.
 pub(crate) async fn run_backup<R: tauri::Runtime>(app: &AppHandle<R>, state: &AppState) -> AppResult<BackupSummary> {
+    run_backup_cancellable(app, state, None).await
+}
+
+/// [`run_backup`] that stops (removing the partial backup) once `cancel` is set.
+pub(crate) async fn run_backup_cancellable<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    state: &AppState,
+    cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+) -> AppResult<BackupSummary> {
     let (data, _) = state.mod_roots()?;
     let data_display = data.display().to_string();
     tracing::info!("Backing up the data folder {data_display}");
@@ -64,7 +73,8 @@ pub(crate) async fn run_backup<R: tauri::Runtime>(app: &AppHandle<R>, state: &Ap
                 let _ = BackupProgress { percent: pct, label: label.to_string() }.emit(&app2);
             }
         };
-        let made = b.create(&data, version.as_deref(), &mut progress, &|| false)?;
+        let cancelled = || cancel.as_ref().is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed));
+        let made = b.create(&data, version.as_deref(), &mut progress, &cancelled)?;
         b.prune(&data, version.as_deref(), max);
         Ok::<_, svsm_core::CoreError>(made)
     })

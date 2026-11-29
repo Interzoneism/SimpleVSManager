@@ -31,3 +31,42 @@ pub struct BackupProgress {
     pub percent: f64,
     pub label: String,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LaunchStage {
+    /// Getting ready; `step` of `total` is running.
+    Running,
+    /// The game was started.
+    Started,
+    /// Stopped by the user before the game was started; nothing was left half done.
+    Cancelled,
+    /// Something went wrong (the error is returned by the command too).
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LaunchStep {
+    CheckingMods,
+    /// Data folder backup ("Back up before every launch"); its percent comes as `BackupProgress`.
+    DataBackup,
+    WorldBackup,
+    Starting,
+}
+
+/// What a game launch is doing, for the launch dialog.
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct LaunchProgress {
+    pub stage: LaunchStage,
+    pub step_kind: LaunchStep,
+    pub step: u32,
+    pub total: u32,
+    pub label: String,
+    /// The world being started, if any.
+    pub world: Option<String>,
+    pub percent: Option<f64>,
+    /// Cancelling is still possible (until the game itself is started).
+    pub can_cancel: bool,
+}

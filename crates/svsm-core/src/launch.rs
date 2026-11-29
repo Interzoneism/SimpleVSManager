@@ -16,9 +16,12 @@ pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
     game_command_with(os, executable, data_dir, &[])
 }
 
-/// The game's arguments to open a world straight away (`--openWorld <save file>`).
+/// The game's arguments to open a world straight away. The game puts the value after its own
+/// `Saves` folder, so it gets only the file name (`--openWorld "My World.vcdbs"`); a full path
+/// ends up as `Saves\C:\...\Saves\...` and the game can't open it.
 pub fn open_world_args(save: &Path) -> Vec<std::ffi::OsString> {
-    vec!["--openWorld".into(), save.as_os_str().to_owned()]
+    let name = save.file_name().map(|n| n.to_owned()).unwrap_or_else(|| save.as_os_str().to_owned());
+    vec!["--openWorld".into(), name]
 }
 
 /// [`game_command`] with extra game arguments (such as [`open_world_args`]).
@@ -200,7 +203,7 @@ mod tests {
     fn command_line_quotes_arguments_with_spaces() {
         let save = Path::new("/data/Saves/My World.vcdbs");
         let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
-        assert_eq!(command_line(&cmd), r#"/games/vs/Vintagestory --dataPath /data --openWorld "/data/Saves/My World.vcdbs""#);
+        assert_eq!(command_line(&cmd), r#"/games/vs/Vintagestory --dataPath /data --openWorld "My World.vcdbs""#);
     }
 
     #[test]
@@ -208,7 +211,7 @@ mod tests {
         let save = Path::new("/data/Saves/My World.vcdbs");
         let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &open_world_args(save));
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().to_string()).collect();
-        assert_eq!(args, ["--dataPath", "/data", "--openWorld", "/data/Saves/My World.vcdbs"]);
+        assert_eq!(args, ["--dataPath", "/data", "--openWorld", "My World.vcdbs"], "only the file name: the game adds its Saves folder");
         let cmd = flatpak_command_with(Path::new("/data"), &open_world_args(save));
         assert_eq!(cmd.get_args().count(), 6);
     }
