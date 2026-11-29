@@ -273,7 +273,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
       <div className="details-actions">
         <button type="button" className="primary" disabled={busy} onClick={onPlay}>
           <Icon name={needsSwitch ? "swap" : "play"} />
-          {launching ? "Starting…" : needsSwitch ? "Switch mods and play" : "Play"}
+          {launching ? "Backing up and starting…" : needsSwitch ? "Switch mods and play" : "Play"}
         </button>
       </div>
       <p className="muted small">The world is backed up before it starts. The newest 5 copies are kept.</p>

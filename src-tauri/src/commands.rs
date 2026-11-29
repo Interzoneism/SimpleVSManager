@@ -332,8 +332,10 @@ pub(crate) async fn start_game<R: tauri::Runtime>(app: &AppHandle<R>, state: &Ap
     };
     if env.settings.auto_data_backups {
         let _run = state.update_lock.lock().await;
-        crate::m5_commands::run_backup(app, state)
-            .await
+        let started = std::time::Instant::now();
+        let result = crate::m5_commands::run_backup(app, state).await;
+        tracing::info!("Data folder backup before launch took {:.1}s", started.elapsed().as_secs_f64());
+        result
             .map_err(|e| AppError::msg(format!("Backup failed, so the game wasn't started: {}", e.message)))?;
     }
     crate::world_commands::before_launch(state, world.as_deref()).await?;
