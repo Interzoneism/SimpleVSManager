@@ -909,8 +909,10 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .setting-line { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 6px; cursor: pointer; }
 .setting-line input { flex: none; margin-top: 3px; }
 .setting-line > span { display: flex; flex-direction: column; gap: 1px; }
-.mod-details .version-picker { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 12px 0 4px; }
-.version-picker-row { display: flex; gap: 6px; }
+/* nowrap: a wrapping column is as wide as its widest choice, which pushed Install out of a narrow panel. */
+.mod-details .version-picker { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 4px; margin: 12px 0 4px; }
+.version-picker-row { display: flex; gap: 6px; min-width: 0; }
+.version-picker-row button { flex: none; }
 .version-picker-row select { flex: 0 1 auto; min-width: 0; }
 .dependency-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .dependency-list li { display: flex; gap: 6px; }
