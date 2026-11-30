@@ -14,10 +14,12 @@ use crate::error::{CoreError, CoreResult};
 use crate::version;
 
 /// Files inside a game directory that may carry the version, in the order they're tried.
+/// `VintagestoryAPI.dll` comes after `Vintagestory.dll`: the API assembly keeps the minor
+/// version's ".0" (1.22.0 on a 1.22.7 game), so it is only a last resort.
 const CANDIDATES: &[&str] = &[
     "Vintagestory.exe",
-    "VintagestoryAPI.dll",
     "Vintagestory.dll",
+    "VintagestoryAPI.dll",
     "VintagestoryServer.exe",
     "VintagestoryServer.dll",
 ];
@@ -77,15 +79,17 @@ fn candidate_files(game_path: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = CANDIDATES.iter().map(|c| game_path.join(c)).collect();
 
     // macOS app bundles: the assemblies' location inside the bundle isn't pinned down yet, so
-    // look a few levels into the game's bundle for VintagestoryAPI.dll. Only the game's own
+    // look a few levels into the game's bundle for the assemblies. Only the game's own
     // bundle names: a folder like /Applications holds many unrelated, huge bundles.
     for bundle in crate::platform::MAC_BUNDLE_NAMES {
         let p = game_path.join(bundle);
         if p.is_dir() {
+            find_named(&p, "Vintagestory.dll", 4, &mut files);
             find_named(&p, "VintagestoryAPI.dll", 4, &mut files);
         }
     }
     if game_path.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")) {
+        find_named(game_path, "Vintagestory.dll", 4, &mut files);
         find_named(game_path, "VintagestoryAPI.dll", 4, &mut files);
     }
     files
@@ -121,5 +125,20 @@ mod tests {
     #[test]
     fn missing_dir_is_none() {
         assert_eq!(detect_game_version(Path::new("/definitely/not/here")), None);
+    }
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::*;
+
+    #[test]
+    fn game_assembly_is_tried_before_api_assembly() {
+        // VintagestoryAPI.dll reports 1.22.0 on a 1.22.7 game; Vintagestory.dll has the patch.
+        let dir = tempfile::tempdir().unwrap();
+        let files = candidate_files(dir.path());
+        let pos = |n: &str| files.iter().position(|f| f.ends_with(n)).unwrap();
+        assert!(pos("Vintagestory.exe") < pos("Vintagestory.dll"));
+        assert!(pos("Vintagestory.dll") < pos("VintagestoryAPI.dll"));
     }
 }

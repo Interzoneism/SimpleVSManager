@@ -203,3 +203,63 @@ async fn catalogue_is_kept_in_memory() {
     db.forget_catalogue();
     assert!(db.catalogue_shared(false).await.is_err());
 }
+
+/// VS Roofing as the Mod DB lists it: 2.1.2 and 2.1.1, both tagged for 1.22.x only.
+fn roofing() -> serde_json::Value {
+    let tags: Vec<String> = (0..=7).map(|p| format!("1.22.{p}")).chain(["1.22.0-rc.10".to_string()]).collect();
+    let rel = |v: &str| {
+        serde_json::json!({
+            "mainfile": format!("https://moddbcdn.vintagestory.at/vsroofing_{v}.zip"),
+            "filename": format!("vsroofing_{v}.zip"),
+            "modversion": v,
+            "tags": tags,
+            "created": "2026-11-29 23:18:37",
+        })
+    };
+    serde_json::json!({ "modid": 5036, "assetid": 30143, "name": "VS Roofing Mod", "releases": [rel("2.1.2"), rel("2.1.1"), rel("2.1.0")] })
+}
+
+#[test]
+fn roofing_update_on_tagged_game() {
+    for (target, exact) in [("1.22.7", false), ("1.22.7", true), ("1.22.0", true), ("1.22.8", false)] {
+        let info = parse::build_info("vsroofing", &roofing(), Some(target), exact, 1.0);
+        let s = updates::summarize(&info, Some("2.1.1"), Some(target), exact, None, false);
+        let offer = s.update.unwrap_or_else(|| panic!("no update offered for {target} exact={exact}"));
+        assert_eq!(offer.version, "2.1.2");
+        assert!(offer.compatible);
+        assert!(!s.installed_may_be_incompatible);
+    }
+}
+
+#[test]
+fn update_offered_when_installed_release_is_not_tagged_for_the_game() {
+    // A game version no release is tagged for yet (a pre-release, or exact matching on an
+    // untagged patch): the installed release is just as "incompatible" as the update, so the
+    // update must still be offered (with a warning) instead of nothing happening.
+    for (target, exact) in [("1.23.0-pre.2", false), ("1.22.8", true)] {
+        let info = parse::build_info("vsroofing", &roofing(), Some(target), exact, 1.0);
+        let s = updates::summarize(&info, Some("2.1.1"), Some(target), exact, None, false);
+        assert!(s.installed_may_be_incompatible);
+        let offer = s.update.unwrap_or_else(|| panic!("no update offered for {target} exact={exact}"));
+        assert_eq!(offer.version, "2.1.2");
+        assert!(!offer.compatible);
+        assert!(offer.message.contains("may not work"), "{}", offer.message);
+
+        // Already on the newest: nothing to offer.
+        let s = updates::summarize(&info, Some("2.1.2"), Some(target), exact, None, false);
+        assert!(s.update.is_none());
+        // Skipping still works.
+        let s = updates::summarize(&info, Some("2.1.1"), Some(target), exact, Some("2.1.2"), false);
+        assert!(s.update.is_none());
+        assert_eq!(s.skipped_version.as_deref(), Some("2.1.2"));
+    }
+}
+
+#[test]
+fn compatible_install_is_not_pushed_to_an_incompatible_release() {
+    // Carry On on 1.21: the installed 1.21 build stays put rather than jumping to the 1.22 one.
+    let info = parse::build_info("carryon", &carryon(), Some("1.21.0"), false, 1.0);
+    let compat = info.latest_compatible().unwrap().version.clone();
+    let s = updates::summarize(&info, Some(&compat), Some("1.21.0"), false, None, false);
+    assert!(s.update.is_none());
+}
