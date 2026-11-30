@@ -48,8 +48,19 @@ pub fn summarize(
     skipped: Option<&str>,
     excluded: bool,
 ) -> ModDbSummary {
+    let installed = installed_release(info, installed_version);
+    let installed_tags = installed.map(|r| r.game_versions.clone()).unwrap_or_default();
+    let installed_may_be_incompatible =
+        target.is_some() && !installed_tags.is_empty() && !tags_support_target(&installed_tags, target, exact);
+
+    let newer = |r: &&ModDbRelease| version::is_candidate_newer(Some(&r.version), installed_version);
+    // When no release supports the target game version (e.g. the game is a pre-release the
+    // author hasn't tagged yet), or the installed release doesn't support it either, staying
+    // put is no safer than updating: offer the newest release, flagged as possibly incompatible.
+    let off_target = info.latest_compatible().is_none() || installed_may_be_incompatible;
     let candidate = update_candidate(info)
-        .filter(|c| version::is_candidate_newer(Some(&c.version), installed_version));
+        .filter(newer)
+        .or_else(|| info.latest_release().filter(|_| off_target).filter(newer));
     let skipped_hit = match (candidate, skipped) {
         (Some(c), Some(s)) if same_version(&c.version, s) => Some(c.version.clone()),
         _ => None,
@@ -59,10 +70,6 @@ pub fn summarize(
         compatible: c.compatible,
         message: offer_message(info, c),
     });
-    let installed = installed_release(info, installed_version);
-    let installed_tags = installed.map(|r| r.game_versions.clone()).unwrap_or_default();
-    let installed_may_be_incompatible =
-        target.is_some() && !installed_tags.is_empty() && !tags_support_target(&installed_tags, target, exact);
 
     ModDbSummary {
         mod_id: info.mod_id.clone(),

@@ -73,6 +73,30 @@ fn update_offer_rules() {
     let s = updates::summarize(&info, Some("2.0.0-rc.1"), Some("1.21.0"), false, None, false);
     assert!(s.installed_may_be_incompatible);
     assert!(s.update.is_none());
+
+    // An older 1.22-only build on a 1.21 game: it's off-target already, so the newest is offered.
+    let s = updates::summarize(&info, Some("1.14.0"), Some("1.21.0"), false, None, false);
+    assert!(s.installed_may_be_incompatible);
+    let offer = s.update.unwrap();
+    assert_eq!(offer.version, "2.0.0-rc.1");
+    assert!(!offer.compatible);
+    assert!(offer.message.contains(&format!("latest compatible: {compat}")), "{}", offer.message);
+}
+
+#[test]
+fn update_offered_when_nothing_supports_target() {
+    // A game version no release is tagged for yet (e.g. a new pre-release).
+    let info = parse::build_info("carryon", &carryon(), Some("1.99.0"), false, 1.0);
+    assert!(info.latest_compatible().is_none());
+    let s = updates::summarize(&info, Some("1.14.3"), Some("1.99.0"), false, None, false);
+    let offer = s.update.expect("newest release is offered");
+    assert_eq!(offer.version, "2.0.0-rc.1");
+    assert!(!offer.compatible);
+    assert!(offer.message.contains("may not work"), "{}", offer.message);
+
+    // Nothing newer than what's installed: no offer.
+    let s = updates::summarize(&info, Some("2.0.0-rc.1"), Some("1.99.0"), false, None, false);
+    assert!(s.update.is_none());
 }
 
 #[test]
