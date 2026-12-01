@@ -973,7 +973,7 @@ modId: string; modIds: string[]; numericId: number; assetId: number | null; name
 suggestion: SuggestionHint | null }
 export type BrowseFacets = { tags: TagCount[]; 
 /**
- * Stable game versions, newest first.
+ * Stable game versions, plus pre-releases of a not-yet-released version, newest first.
  */
 gameVersions: string[] }
 export type BrowsePage = { total: number; items: BrowseEntry[]; 
