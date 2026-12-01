@@ -263,3 +263,23 @@ fn compatible_install_is_not_pushed_to_an_incompatible_release() {
     let s = updates::summarize(&info, Some(&compat), Some("1.21.0"), false, None, false);
     assert!(s.update.is_none());
 }
+
+#[test]
+fn release_is_offered_over_its_release_candidate() {
+    // Installed 2.2.0-rc.1 from a test build; the Mod DB now has 2.2.0 final. The final
+    // release used to look older ("2.2.0-rc.1" normalizes to 2.2.0.1), so it was never offered.
+    let mut raw = roofing();
+    let mut final_release = raw["releases"][0].clone();
+    final_release["modversion"] = "2.2.0".into();
+    raw["releases"].as_array_mut().unwrap().insert(0, final_release);
+    let info = parse::build_info("vsroofing", &raw, Some("1.22.7"), false, 1.0);
+    let s = updates::summarize(&info, Some("2.2.0-rc.1"), Some("1.22.7"), false, None, false);
+    assert_eq!(s.update.map(|u| u.version).as_deref(), Some("2.2.0"));
+    // And the final release is never "updated" to its own release candidate.
+    let mut raw = roofing();
+    let mut rc = raw["releases"][0].clone();
+    rc["modversion"] = "2.1.2-rc.1".into();
+    raw["releases"].as_array_mut().unwrap().insert(0, rc);
+    let info = parse::build_info("vsroofing", &raw, Some("1.22.7"), false, 1.0);
+    assert!(updates::summarize(&info, Some("2.1.2"), Some("1.22.7"), false, None, false).update.is_none());
+}

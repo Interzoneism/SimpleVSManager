@@ -185,7 +185,7 @@ const QUIET_COMMANDS: &[&str] = &[
 ];
 
 /// Arguments not worth writing (large or private text).
-const HIDDEN_ARGS: &[&str] = &["text", "notes", "description", "comment"];
+const HIDDEN_ARGS: &[&str] = &["text", "notes", "description", "comment", "password"];
 
 /// Writes one line per command the window runs: `Command launch_world {"id":"..."}`.
 pub fn log_invoke<R: tauri::Runtime>(invoke: &tauri::ipc::Invoke<R>) {
@@ -264,6 +264,9 @@ mod tests {
     fn args_hide_long_text_and_are_cut() {
         let v = serde_json::json!({ "relativePath": "a.json", "text": "secret stuff" });
         assert_eq!(describe_args(&v), r#"{"relativePath":"a.json","text":"<12 characters>"}"#);
+        // join_server / save_server: a server password never reaches the log.
+        let v = serde_json::json!({ "server": { "address": "play.example.com", "password": "hunter2" } });
+        assert!(!describe_args(&v).contains("hunter2"));
         let long = serde_json::json!({ "ids": vec!["x"; 1000] });
         let d = describe_args(&long);
         assert!(d.ends_with(" characters)"));

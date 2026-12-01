@@ -77,7 +77,8 @@ pub fn launch_game_with(os: Os, executable: &Path, data_dir: &Path, extra: &[std
 }
 
 /// A command as one line, each argument quoted when it has spaces: what the log shows, so a
-/// wrong argument (such as a bad save path) is visible.
+/// wrong argument (such as a bad save path) is visible. A server password (the value after
+/// `--pw`) is replaced with `***`: people share the log file when asking for help.
 pub fn command_line(cmd: &Command) -> String {
     let quote = |s: &std::ffi::OsStr| {
         let s = s.to_string_lossy();
@@ -87,7 +88,12 @@ pub fn command_line(cmd: &Command) -> String {
             s.into_owned()
         }
     };
-    std::iter::once(quote(cmd.get_program())).chain(cmd.get_args().map(quote)).collect::<Vec<_>>().join(" ")
+    let mut after_pw = false;
+    let args = cmd.get_args().map(|a| {
+        let hidden = std::mem::replace(&mut after_pw, a == "--pw");
+        if hidden { "***".to_string() } else { quote(a) }
+    });
+    std::iter::once(quote(cmd.get_program())).chain(args).collect::<Vec<_>>().join(" ")
 }
 
 /// Starts `cmd` and writes its command line, working folder and process id (or the error)
@@ -181,6 +187,17 @@ fn detach(_cmd: &mut Command) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logged_command_line_hides_the_server_password() {
+        let extra = crate::servers::connect_args("play.example.com", Some("hunter2 secret"));
+        let cmd = game_command_with(Os::Linux, Path::new("/games/vs/Vintagestory"), Path::new("/data"), &extra);
+        let line = command_line(&cmd);
+        assert!(!line.contains("hunter2"), "{line}");
+        assert!(line.ends_with("--connect play.example.com --pw ***"), "{line}");
+        // The game itself still gets the password.
+        assert!(cmd.get_args().any(|a| a == "hunter2 secret"));
+    }
 
     #[test]
     fn command_has_data_path() {

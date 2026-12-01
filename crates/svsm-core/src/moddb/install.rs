@@ -207,6 +207,7 @@ impl CachedMods {
         }
         let dest = self.path_for(mod_id, version, file_name);
         move_file(archive, &dest)?;
+        mark_recent(&dest);
         Ok(dest)
     }
 
@@ -217,7 +218,19 @@ impl CachedMods {
         }
         let dest = self.path_for(mod_id, version, file_name);
         copy_atomic(archive, &dest)?;
+        mark_recent(&dest);
         Ok(dest)
+    }
+}
+
+/// Dates a file that just went into the mod library as new. [`CachedMods::prune`] drops the
+/// oldest files first, and a moved file keeps its old date (as does a copy on Windows), so
+/// the version an update just replaced (the one to roll back to) would otherwise be deleted
+/// first.
+fn mark_recent(path: &Path) {
+    let now = std::time::SystemTime::now();
+    if let Err(e) = std::fs::File::options().write(true).open(path).and_then(|f| f.set_modified(now)) {
+        tracing::debug!("Could not update the date of {}: {e}", path.display());
     }
 }
 
@@ -321,7 +334,11 @@ fn replace_file(plan: &InstallPlan, existing: &Path, archive: &Path, cache: &Cac
             (Some(v), true) => {
                 let name = existing.file_name().map(|n| n.to_string_lossy().to_string());
                 match cache.locate(&plan.mod_id, v, name.as_deref()) {
-                    Some(_) => None, // already cached; just remove the installed copy later
+                    // Already cached; just remove the installed copy later.
+                    Some(cached) => {
+                        mark_recent(&cached);
+                        None
+                    }
                     None => Some(cache.path_for(&plan.mod_id, v, name.as_deref())),
                 }
             }
@@ -330,6 +347,7 @@ fn replace_file(plan: &InstallPlan, existing: &Path, archive: &Path, cache: &Cac
         match cached_slot {
             Some(slot) => {
                 move_file(existing, &slot)?;
+                mark_recent(&slot);
                 Parked::Cached(slot)
             }
             None => {
@@ -512,6 +530,37 @@ mod tests {
         assert_eq!(cache.versions("carryon").len(), 1);
         // No leftovers in the Mods folder.
         assert_eq!(std::fs::read_dir(&mods).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn pruning_keeps_the_version_an_update_just_replaced() {
+        let t = tempfile::tempdir().unwrap();
+        let mods = t.path().join("Mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        let cache = CachedMods::new(&t.path().join("mgr"));
+        let date = |p: &Path, secs: u64| {
+            let f = std::fs::File::options().write(true).open(p).unwrap();
+            f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs)).unwrap();
+        };
+        // Installed long ago (an old file date), and some other mod cached later on.
+        let old = mods.join("CarryOn-1.1.0.zip");
+        make_zip(&old, "1.1.0");
+        date(&old, 1_500_000_000);
+        let other = cache.path_for("othermod", "1.0.0", Some("othermod.zip"));
+        std::fs::create_dir_all(other.parent().unwrap()).unwrap();
+        make_zip(&other, "1.0.0");
+        date(&other, 1_600_000_000);
+        let dl = t.path().join("dl.zip");
+        make_zip(&dl, "1.2.0");
+
+        let p = plan(InstallTarget::ReplaceFile { existing: old.clone() }, Some("1.1.0"), "CarryOn-1.2.0.zip");
+        install_archive(&p, &dl, &cache).unwrap();
+        let rollback = cache.locate("carryon", "1.1.0", None).unwrap();
+        // Over the limit by one file: the older cached mod goes, the rollback copy stays.
+        let one_file = std::fs::metadata(&rollback).unwrap().len();
+        cache.prune(one_file, &[]);
+        assert!(rollback.is_file());
+        assert!(!other.exists());
     }
 
     #[test]
