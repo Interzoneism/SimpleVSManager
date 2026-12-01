@@ -1,7 +1,7 @@
 // Query hooks around the generated bindings. Components use these, never `commands` directly,
 // so caching and error handling stay in one place.
 import { useEffect } from "react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type CardReports,
   commands,
@@ -718,8 +718,21 @@ export function useBackupProgress(onProgress: (p: BackupProgress) => void) {
   }, [onProgress]);
 }
 
+/**
+ * Config files in ModConfig, matched to installed mods. Read again each time the Configs page is
+ * shown (mods write new files when the game runs) and whenever the mod list reloads (matching
+ * depends on which mods are installed).
+ */
 export function useModConfigs(enabled = true) {
-  return useQuery({ queryKey: ["modConfigs"], queryFn: () => unwrap(commands.listModConfigs()), enabled });
+  // Follows the mod list without loading it: its update time is part of the key.
+  const mods = useQuery({ queryKey: queryKeys.mods, queryFn: () => unwrap(commands.listMods()), enabled: false });
+  return useQuery({
+    queryKey: ["modConfigs", mods.dataUpdatedAt],
+    queryFn: () => unwrap(commands.listModConfigs()),
+    enabled,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useModConfig(relativePath: string | null) {

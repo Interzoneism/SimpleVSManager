@@ -21,6 +21,7 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
   const openMenu = useContextMenu();
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [installedOnly, setInstalledOnly] = useState(loadInstalledOnly);
   // The page stays mounted between visits (and its effects re-run when shown), so each request
   // is applied once: filter to the mod, then open its first file once the list is there.
   const handled = useRef<{ modId: string } | null>(null);
@@ -37,9 +38,12 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
   const files = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (list.data ?? []).filter(
-      (c) => !q || c.relativePath.toLowerCase().includes(q) || (c.modId ?? "").toLowerCase().includes(q) || (c.modName ?? "").toLowerCase().includes(q),
+      (c) =>
+        (!installedOnly || c.modId != null) &&
+        (!q || c.relativePath.toLowerCase().includes(q) || (c.modId ?? "").toLowerCase().includes(q) || (c.modName ?? "").toLowerCase().includes(q)),
     );
-  }, [list.data, filter]);
+  }, [list.data, filter, installedOnly]);
+  const hidden = (list.data?.length ?? 0) - files.length;
 
   useEffect(() => {
     if (!pendingFocus || !list.isSuccess) return;
@@ -55,9 +59,31 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
         <div className="mods-toolbar">
           <input type="search" className="search" placeholder="Filter by file or mod" aria-label="Filter config files" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </div>
+        <div className="config-list-filter">
+          <label className="checkbox small" title="Hide files that don't belong to a mod you have installed">
+            <input
+              type="checkbox"
+              checked={installedOnly}
+              onChange={(e) => {
+                setInstalledOnly(e.target.checked);
+                saveInstalledOnly(e.target.checked);
+              }}
+            />
+            Installed mods only
+          </label>
+          {list.isSuccess && hidden > 0 && <span className="muted small">{files.length} of {list.data.length}</span>}
+        </div>
         {list.isPending && <p className="muted">Looking for config files…</p>}
         {list.isError && <p className="error-text">{list.error.message}</p>}
-        {list.isSuccess && files.length === 0 && <p className="muted small">No config files{filter ? " match" : " in the ModConfig folder yet. Mods create them the first time the game runs with them"}.</p>}
+        {list.isSuccess && files.length === 0 && (
+          <p className="muted small">
+            {list.data.length === 0
+              ? "No config files in the ModConfig folder yet. Mods create them the first time the game runs with them."
+              : filter
+                ? "No config files match."
+                : "No config files belong to an installed mod."}
+          </p>
+        )}
         <ul className="modlist-rows" role="listbox" aria-label="Config files">
           {files.map((c) => (
             <li
@@ -90,6 +116,24 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
       </div>
     </SplitWorkspace>
   );
+}
+
+const INSTALLED_ONLY_KEY = "configs.installedOnly";
+
+function loadInstalledOnly(): boolean {
+  try {
+    return localStorage.getItem(INSTALLED_ONLY_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function saveInstalledOnly(on: boolean) {
+  try {
+    localStorage.setItem(INSTALLED_ONLY_KEY, String(on));
+  } catch {
+    // Not remembered; the toggle still works.
+  }
 }
 
 function FileEditor({ path }: { path: string }) {
