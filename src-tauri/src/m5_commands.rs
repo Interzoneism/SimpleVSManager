@@ -139,6 +139,13 @@ fn config_backup_dir(state: &AppState) -> PathBuf {
 #[specta::specta]
 pub async fn list_mod_configs(state: State<'_, AppState>) -> AppResult<Vec<ConfigCandidate>> {
     let (data, _) = state.mod_roots()?;
+    // Matching needs the installed mods. Scan them first if nothing has yet (the Configs tab
+    // opened before the mod list loaded, or right after a profile switch cleared the scan).
+    if state.mods.read_safe().search_paths.is_empty() {
+        if let Err(e) = state.rescan() {
+            tracing::warn!("Couldn't scan mods to match config files: {e}");
+        }
+    }
     let mods = state.mods.read_safe().mods.clone();
     Ok(configs::candidates(&data, &mods, &configs::legacy_config_paths(&state.manager_dir())))
 }

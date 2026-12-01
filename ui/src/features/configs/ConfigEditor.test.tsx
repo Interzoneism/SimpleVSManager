@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Activity, type ReactNode } from "react";
 import { commands } from "../../bindings";
 import { ConfigEditor } from "./ConfigEditor";
@@ -8,7 +8,8 @@ vi.mock("../../bindings", () => ({
   commands: { listModConfigs: vi.fn(), readModConfig: vi.fn(), saveModConfig: vi.fn() },
 }));
 
-const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// Like the app (main.tsx): data stays fresh unless a query says otherwise.
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -38,7 +39,7 @@ function setup() {
       </Activity>
     </QueryClientProvider>
   );
-  return { page, ...render(page(null)) };
+  return { page, qc, ...render(page(null)) };
 }
 
 const selected = () => screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true")?.textContent;
@@ -136,4 +137,49 @@ it("filters settings and highlights what matched", async () => {
   expect(screen.queryByRole("switch", { name: "Require sneaking" })).toBeNull();
   expect(screen.getByLabelText("Cooldown days")).toBeInTheDocument();
   expect(document.querySelectorAll("mark.cfg-hit").length).toBeGreaterThan(0);
+});
+
+it("shows only installed mods' configs when asked, and remembers the choice", async () => {
+  vi.mocked(commands.listModConfigs).mockResolvedValue({
+    status: "ok",
+    data: [
+      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10 },
+      { relativePath: "leftover.json", modId: null, modName: null, sizeBytes: 10 },
+    ],
+  });
+  localStorage.removeItem("configs.installedOnly");
+  const { unmount } = setup();
+  await screen.findByText("leftover.json");
+  fireEvent.click(screen.getByLabelText("Installed mods only"));
+  expect(screen.queryByText("leftover.json")).toBeNull();
+  expect(screen.getByText("alpha.json")).toBeInTheDocument();
+  expect(screen.getByText("1 of 2")).toBeInTheDocument();
+  unmount();
+
+  setup();
+  await screen.findByText("alpha.json");
+  expect(screen.getByLabelText<HTMLInputElement>("Installed mods only").checked).toBe(true);
+  expect(screen.queryByText("leftover.json")).toBeNull();
+  localStorage.removeItem("configs.installedOnly");
+});
+
+it("looks for new config files each time the page is shown", async () => {
+  const { page, rerender } = setup();
+  await screen.findByText("alpha.json");
+  vi.mocked(commands.listModConfigs).mockResolvedValue({
+    status: "ok",
+    data: [{ relativePath: "new.json", modId: null, modName: null, sizeBytes: 1 }],
+  });
+  rerender(page(null, false));
+  rerender(page(null, true));
+  await screen.findByText("new.json");
+});
+
+it("matches files again when the mod list reloads", async () => {
+  const { qc } = setup();
+  await screen.findByText("alpha.json");
+  expect(commands.listModConfigs).toHaveBeenCalledTimes(1);
+  act(() => qc.setQueryData(["mods"], { mods: [] }));
+  await waitFor(() => expect(commands.listModConfigs).toHaveBeenCalledTimes(2));
+  expect(screen.getByText("alpha.json")).toBeInTheDocument(); // the old list stays while it reloads
 });

@@ -695,6 +695,7 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 .setting-row input[type="text"] { background: var(--palette-base-surface-shadowed); border: 1px solid var(--palette-bevel-shadow); border-radius: 3px; padding: 5px 8px; }
 .config-list { width: var(--pane-width); flex: none; display: flex; flex-direction: column; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: auto; }
 .config-list .search { flex: 1; min-width: 0; }
+.config-list-filter { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 8px; }
 /* The file list scrolls on its own, under the filter (the shared row style clips overflow). */
 .config-list .modlist-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .modlist-row.single { grid-template-columns: 1fr; gap: 0; }

@@ -116,29 +116,57 @@ fn norm(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
 }
 
+/// File and folder names too generic to say which mod they belong to on their own
+/// (`config.json` must not land on a mod whose id merely starts with "config").
+const GENERIC_NAMES: [&str; 14] =
+    ["config", "configs", "settings", "setting", "options", "client", "server", "common", "default", "global", "main", "data", "mod", "mods"];
+
 /// Guesses which installed mod a config file belongs to from its name (or its folder's).
+///
+/// Best match wins: a name equal to the mod id/name beats one that starts with it
+/// (`HandyTweaks_config` -> handytweaks), which beats a mod id that starts with the name
+/// (`combat.json` -> combatoverhaul). On a tie the folder beats the file name and the longer key
+/// wins, so `carryon.json` goes to "carryon", not "carryonlib".
 pub fn guess_mod<'a>(relative_path: &str, installed: &'a [InstalledMod]) -> Option<&'a InstalledMod> {
-    let mut names: Vec<String> = Vec::new();
-    let path = Path::new(relative_path);
-    if let Some(stem) = path.file_stem() {
-        names.push(norm(&stem.to_string_lossy()));
+    let rel = relative_path.replace('\\', "/");
+    // (normalized name, came from the folder)
+    let mut names: Vec<(String, bool)> = Vec::new();
+    if let Some(stem) = Path::new(&rel).file_stem() {
+        names.push((norm(&stem.to_string_lossy()), false));
     }
-    if let Some(first) = relative_path.replace('\\', "/").split('/').next().filter(|_| relative_path.contains(['/', '\\'])) {
-        names.push(norm(first));
+    if let Some((first, _)) = rel.split_once('/') {
+        names.push((norm(first), true));
     }
-    let mut best: Option<(&InstalledMod, usize)> = None;
+    let mut best: Option<(&InstalledMod, (u8, bool, usize))> = None;
     for m in installed {
         for key in [norm(&m.mod_id), norm(&m.name)] {
             if key.len() < 3 {
                 continue;
             }
-            let hit = names.iter().any(|n| n.starts_with(&key) || (n.len() >= 4 && key.starts_with(n.as_str())));
-            if hit && best.is_none_or(|(_, len)| key.len() > len) {
-                best = Some((m, key.len()));
+            for (n, from_folder) in &names {
+                let tier = if *n == key {
+                    3
+                } else if key.len() >= 4 && n.starts_with(&key) {
+                    2
+                } else if n.len() >= 4 && key.starts_with(n.as_str()) && !GENERIC_NAMES.contains(&n.as_str()) {
+                    1
+                } else {
+                    continue;
+                };
+                let score = (tier, *from_folder, key.len());
+                if best.is_none_or(|(_, s)| score > s) {
+                    best = Some((m, score));
+                }
             }
         }
     }
     best.map(|(m, _)| m)
+}
+
+/// Same file whatever the slashes or letter case (Windows paths from 2.x).
+fn same_path(a: &Path, b: &Path) -> bool {
+    let n = |p: &Path| p.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+    n(a) == n(b)
 }
 
 /// Config files under `<data>/ModConfig` (json/yaml, three levels deep), matched to mods.
@@ -165,7 +193,7 @@ pub fn candidates(data_dir: &Path, installed: &[InstalledMod], known: &[(String,
             let rel = rel_string(rel);
             let linked = known
                 .iter()
-                .find(|(_, path)| path == &p)
+                .find(|(_, path)| same_path(path, &p))
                 .and_then(|(id, _)| installed.iter().find(|m| m.mod_id.eq_ignore_ascii_case(id)));
             let m = linked.or_else(|| guess_mod(&rel, installed));
             out.push(ConfigCandidate {
@@ -289,6 +317,44 @@ mod tests {
         let (read, errors) = read_for_modlist(t.path(), &[("unknown.json".into(), None), ("../x.json".into(), None)]);
         assert_eq!(read[0].mod_id.as_deref(), Some("unknown"));
         assert_eq!(errors.len(), 1);
+    }
+
+    #[test]
+    fn prefers_the_closest_mod() {
+        let i = crate::modlists::apply::tests_support::installed;
+        let mods = [
+            i("carryon", "Carry On"),
+            i("carryonlib", "Carry On Lib"),
+            i("configlib", "Config lib"),
+            i("combatoverhaul", "Combat Overhaul"),
+            i("spells", "Spells"),
+            i("rustboundmagic", "Rustbound Magic"),
+            i("xskills", "XSkills"),
+            i("xskillsgilded", "XSkills Gilded"),
+        ];
+        let id = |rel: &str| guess_mod(rel, &mods).map(|m| m.mod_id.as_str());
+        assert_eq!(id("carryon.json"), Some("carryon"), "exact beats a longer id that starts with the name");
+        assert_eq!(id("xskills.json"), Some("xskills"));
+        assert_eq!(id("XSkillsGilded.json"), Some("xskillsgilded"));
+        assert_eq!(id("CarryOnConfig.json"), Some("carryon"));
+        assert_eq!(id("combat.json"), Some("combatoverhaul"));
+        assert_eq!(id("config.json"), None, "generic names don't match configlib");
+        assert_eq!(id("settings.yaml"), None);
+        assert_eq!(id("rustboundmagic/spells.yaml"), Some("rustboundmagic"), "the folder wins over the file name");
+        assert_eq!(id("rustboundmagic\\spells.yaml"), Some("rustboundmagic"));
+    }
+
+    #[test]
+    fn links_2x_paths_whatever_the_slashes() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join(MOD_CONFIG_DIR);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("odd-name.json"), "{}").unwrap();
+        let mods = [crate::modlists::apply::tests_support::installed("realmod", "Real Mod")];
+        // 2.x wrote Windows paths: backslashes, any letter case.
+        let legacy = PathBuf::from(format!("{}\\ODD-NAME.json", dir.to_string_lossy().replace('/', "\\")));
+        let found = candidates(t.path(), &mods, &[("realmod".into(), legacy)]);
+        assert_eq!(found[0].mod_id.as_deref(), Some("realmod"));
     }
 }
 

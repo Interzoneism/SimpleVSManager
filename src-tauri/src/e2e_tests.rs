@@ -428,7 +428,8 @@ fn data_backups_configs_and_profiles() {
     run(crate::m5_commands::create_data_backup(m.app.handle().clone(), state.clone())).unwrap();
     assert_eq!(run(crate::m5_commands::list_data_backups(state.clone())).unwrap().backups.len(), 1);
 
-    // Configs: listed, matched to the mod, saved only when valid.
+    // Configs: listed, matched to the mod (scanning mods first when nothing has), saved only when valid.
+    *svsm_core::sync::RwLockExt::write_safe(&state.mods) = Default::default();
     let configs = run(crate::m5_commands::list_mod_configs(state.clone())).unwrap();
     assert!(configs.iter().any(|c| c.relative_path == "handytweaks.json" && c.mod_id.as_deref() == Some("handytweaks")));
     assert!(run(crate::m5_commands::save_mod_config(state.clone(), "handytweaks.json".into(), "{ nope".into())).is_err());
