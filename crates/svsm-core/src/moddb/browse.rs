@@ -202,6 +202,38 @@ pub fn browse_with(
     BrowsePage { total, items, fetched_ms, suggest_basis: None }
 }
 
+/// Game versions to offer as browse filters, newest first: every stable version, plus the
+/// pre-releases of a version that has no stable release yet (e.g. "1.23.0-pre.1" while 1.23 is
+/// in testing), so mods for the upcoming game version can still be found. `names` is the Mod
+/// DB's tag list in its own (release) order, which is what orders the pre-releases.
+pub fn filter_game_versions(names: &[String]) -> Vec<String> {
+    use crate::version::is_candidate_newer;
+    let base = |n: &str| n.split('-').next().unwrap_or(n).trim().to_string();
+    let mut stable: Vec<String> = names.iter().filter(|n| !n.contains('-')).cloned().collect();
+    stable.sort_by(|a, b| {
+        if is_candidate_newer(Some(a), Some(b)) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
+        }
+    });
+    stable.dedup();
+    let newest = stable.first().cloned();
+    let mut upcoming: Vec<String> = names
+        .iter()
+        .filter(|n| n.contains('-'))
+        .filter(|n| {
+            let b = base(n);
+            !stable.contains(&b) && is_candidate_newer(Some(&b), newest.as_deref())
+        })
+        .cloned()
+        .collect();
+    upcoming.reverse();
+    upcoming.dedup();
+    upcoming.extend(stable);
+    upcoming
+}
+
 /// Every category tag used in the list, most common first.
 pub fn tag_counts(entries: &[ModDbListEntry]) -> Vec<(String, u32)> {
     let mut map: std::collections::HashMap<String, (String, u32)> = std::collections::HashMap::new();
@@ -259,5 +291,22 @@ mod tests {
         let page = browse_with(&all, &BrowseQuery::default(), |_| false, |_| false, hint, 0.0);
         assert_eq!(page.total, 3);
         assert!(page.items.iter().all(|e| e.suggestion.is_none()));
+    }
+
+    #[test]
+    fn game_version_filters_include_upcoming_pre_releases() {
+        let names: Vec<String> = ["1.21.6-rc.1", "1.21.6", "1.22.0-pre.1", "1.22.0-rc.1", "1.22.0", "1.22.7", "1.23.0-pre.1", "1.23.0-pre.2"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            filter_game_versions(&names),
+            vec!["1.23.0-pre.2", "1.23.0-pre.1", "1.22.7", "1.22.0", "1.21.6"]
+        );
+        // Once 1.23.0 is out, its pre-releases drop out of the list.
+        let mut released = names.clone();
+        released.push("1.23.0".into());
+        assert_eq!(filter_game_versions(&released)[0], "1.23.0");
+        assert!(!filter_game_versions(&released).iter().any(|n| n.contains('-')));
     }
 }
