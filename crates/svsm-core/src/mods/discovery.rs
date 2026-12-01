@@ -55,9 +55,14 @@ pub fn search_paths(settings: &ClientSettings, game_dir: Option<&Path>) -> Vec<P
     out.extend(paths_from_latest_log(&data_dir.join("Logs")));
 
     let game_mods = game_dir.map(|g| g.join("Mods"));
+    // A client log written while joining a modded server lists that server's own folder
+    // (`ModsByServer/<server>`). Those mods belong to the server, not to the player's setup:
+    // listing them would let "Update all" or a modlist load change or remove them.
+    let by_server = format!("{}/", path_key(&normalize(&data_dir.join("ModsByServer"))).trim_end_matches('/'));
     let mut seen: Vec<String> = Vec::new();
     out.into_iter()
         .map(|p| normalize(&p))
+        .filter(|p| !path_key(p).starts_with(&by_server))
         .filter(|p| game_mods.as_ref().is_none_or(|gm| !same_path(p, &normalize(gm))))
         .filter(|p| !is_game_install_mods_dir(p))
         .filter(|p| {
@@ -548,6 +553,26 @@ mod tests {
             paths,
             vec![t.path().join("Mods"), t.path().join("ModsByServer"), extra]
         );
+    }
+
+    #[test]
+    fn server_mod_folders_from_the_log_are_not_scanned() {
+        let t = data_dir_with_settings(&[]);
+        let server = t.path().join("ModsByServer").join("play.example.com");
+        std::fs::create_dir_all(t.path().join("Logs")).unwrap();
+        let log = format!(
+            "1.1.2025 10:00:00 [Notification] Will search the following paths for mods:\n\
+             1.1.2025 10:00:00 [Notification]     {}\n\
+             1.1.2025 10:00:00 [Notification]     {}\n\
+             1.1.2025 10:00:00 [Notification] Found 3 mods\n",
+            t.path().join("Mods").display(),
+            server.display()
+        );
+        std::fs::write(t.path().join("Logs/client-main.log"), log).unwrap();
+        let s = ClientSettings::load(t.path()).unwrap();
+        let paths = search_paths(&s, None);
+        assert!(!paths.contains(&server), "{paths:?}");
+        assert!(paths.contains(&t.path().join("ModsByServer")));
     }
 
     #[test]

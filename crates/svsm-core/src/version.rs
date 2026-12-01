@@ -1,7 +1,8 @@
 //! Version string helpers, ported from `VersionStringUtility.cs` in the WPF app.
 //!
 //! Vintage Story and its mods use loose versions ("1.21.5", "v1.2.0-rc.3", "1.19"), so these
-//! are deliberately not semver. Behaviour must match the C# code; the tests pin it down.
+//! are deliberately not semver. Behaviour matches the C# code (the tests pin it down), except
+//! that pre-releases such as `1.0.0-rc.1` now sort before their release.
 
 /// Extracts up to four numeric parts separated by non-digits: `"v1.21.5-rc.2"` -> `"1.21.5.2"`.
 /// Stops at the first whitespace after a digit. Returns `None` if there are no digits.
@@ -70,6 +71,10 @@ pub fn is_candidate_newer(candidate: Option<&str>, current: Option<&str>) -> boo
         return true;
     };
 
+    if let Some(order) = compare_pre_releases(candidate, current.unwrap_or_default()) {
+        return order == std::cmp::Ordering::Greater;
+    }
+
     match (parse_parts(&norm_candidate), parse_parts(&norm_current)) {
         (Some(a), Some(b)) => {
             for i in 0..a.len().max(b.len()) {
@@ -83,6 +88,70 @@ pub fn is_candidate_newer(candidate: Option<&str>, current: Option<&str>) -> boo
         }
         _ => !norm_candidate.eq_ignore_ascii_case(&norm_current),
     }
+}
+
+/// Pre-release words and their order (`1.0.0-alpha` < `-beta` < `-pre` < `-rc` < `1.0.0`).
+const PRE_RELEASE_WORDS: &[(&str, u8)] = &[
+    ("dev", 0),
+    ("snapshot", 0),
+    ("test", 0),
+    ("alpha", 1),
+    ("beta", 2),
+    ("pre", 3),
+    ("preview", 3),
+    ("prerelease", 3),
+    ("rc", 4),
+];
+
+/// Splits `"1.2.0-rc.3"` into its release part `"1.2.0-"`, the pre-release word's rank and
+/// what follows the word (`".3"`). `None` when the version has no known pre-release word right
+/// after its numbers (`"1.2.0"`, `"1.20.0 (stable)"`, `"1.2.0a"`).
+fn pre_release(version: &str) -> Option<(&str, u8, &str)> {
+    let s = version.trim();
+    let mut seen_digit = false;
+    for (i, c) in s.char_indices() {
+        if c.is_ascii_digit() {
+            seen_digit = true;
+        } else if c == '+' || c.is_whitespace() {
+            // Build metadata or a trailing note, not a pre-release.
+            return None;
+        } else if c.is_ascii_alphabetic() && seen_digit {
+            let len = s[i..].chars().take_while(char::is_ascii_alphabetic).count();
+            let word = s[i..i + len].to_ascii_lowercase();
+            let rank = PRE_RELEASE_WORDS.iter().find(|(w, _)| *w == word)?.1;
+            return Some((&s[..i], rank, &s[i + len..]));
+        }
+    }
+    None
+}
+
+/// Orders two versions when at least one is a pre-release: by their release numbers, then a
+/// pre-release before the release itself (`1.0.0-rc.1` < `1.0.0`, as SemVer and the game do),
+/// then by pre-release word and number. `None` when neither is a pre-release (or a release part
+/// has no numbers), so the plain numeric comparison applies.
+fn compare_pre_releases(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    use std::cmp::Ordering;
+    let (pa, pb) = (pre_release(a), pre_release(b));
+    if pa.is_none() && pb.is_none() {
+        return None;
+    }
+    let numbers = |s: &str| normalize(s).and_then(|n| parse_parts(&n));
+    let ca = numbers(pa.map_or(a, |p| p.0))?;
+    let cb = numbers(pb.map_or(b, |p| p.0))?;
+    for i in 0..ca.len().max(cb.len()) {
+        match part(&ca, i).cmp(&part(&cb, i)) {
+            Ordering::Equal => {}
+            other => return Some(other),
+        }
+    }
+    Some(match (pa, pb) {
+        (None, _) => Ordering::Greater,
+        (_, None) => Ordering::Less,
+        (Some((_, ra, sa)), Some((_, rb, sb))) => ra.cmp(&rb).then_with(|| {
+            let (na, nb) = (numbers(sa).unwrap_or_default(), numbers(sb).unwrap_or_default());
+            (0..na.len().max(nb.len())).map(|i| part(&na, i).cmp(&part(&nb, i))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
+        }),
+    })
 }
 
 /// True if `candidate` equals `target` or is a numeric prefix of it ("1.21" matches "1.21.5").
@@ -193,6 +262,28 @@ mod tests {
         assert!(is_candidate_newer(Some("beta"), Some("alpha")));
         assert!(!is_candidate_newer(Some("Beta"), Some("beta")));
         assert!(!is_candidate_newer(Some("beta"), None));
+    }
+
+    #[test]
+    fn pre_releases_come_before_the_release() {
+        // The final release is an update for its release candidates (it used to look older,
+        // because "1.0.0-rc.1" normalizes to 1.0.0.1).
+        assert!(is_candidate_newer(Some("1.0.0"), Some("1.0.0-rc.1")));
+        assert!(!is_candidate_newer(Some("1.0.0-rc.1"), Some("1.0.0")));
+        assert!(is_candidate_newer(Some("v2.1.0"), Some("2.1.0-pre.3")));
+        assert!(is_candidate_newer(Some("1.0.0"), Some("1.0.0-beta")));
+        assert!(!is_candidate_newer(Some("1.0.0-beta"), Some("1.0.0")));
+        // Between pre-releases: word order, then number.
+        assert!(is_candidate_newer(Some("1.0.0-rc.2"), Some("1.0.0-rc.1")));
+        assert!(is_candidate_newer(Some("1.0.0-rc.1"), Some("1.0.0-beta.5")));
+        assert!(!is_candidate_newer(Some("1.0.0-rc.1"), Some("1.0.0-rc.1")));
+        assert!(is_candidate_newer(Some("1.0.0-rc10"), Some("1.0.0-rc9")));
+        // Release numbers still decide first.
+        assert!(is_candidate_newer(Some("1.0.1-rc.1"), Some("1.0.0")));
+        assert!(!is_candidate_newer(Some("0.9.9"), Some("1.0.0-rc.1")));
+        // Unknown suffixes keep the old numeric behaviour.
+        assert!(!is_candidate_newer(Some("1.0.0b"), Some("1.0.0a")));
+        assert!(!is_candidate_newer(Some("1.20.0 (stable)"), Some("1.20.0")));
     }
 
     #[test]
