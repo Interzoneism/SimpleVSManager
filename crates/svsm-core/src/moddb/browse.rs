@@ -215,6 +215,30 @@ pub fn tag_counts(entries: &[ModDbListEntry]) -> Vec<(String, u32)> {
     v
 }
 
+/// The game versions offered as filters, newest first: every stable version, plus the
+/// pre-releases ("1.23.0-pre.1", "1.23.0-rc.2") of a version that has no stable release yet,
+/// so a new game version can be picked while it is still in testing.
+pub fn listed_game_versions<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let names: Vec<&str> = names.into_iter().map(str::trim).filter(|n| !n.is_empty()).collect();
+    let base = |n: &str| n.split('-').next().unwrap_or(n).to_string();
+    let stable: std::collections::HashSet<String> = names.iter().filter(|n| !n.contains('-')).map(|n| n.to_string()).collect();
+    let mut out: Vec<String> =
+        names.iter().filter(|n| !n.contains('-') || !stable.contains(&base(n))).map(|n| n.to_string()).collect();
+    out.sort_by_cached_key(|n| std::cmp::Reverse(version_key(n)));
+    out.dedup();
+    out
+}
+
+/// Sort key for a game version: numeric base, then stage (pre < rc < stable), then stage number.
+fn version_key(name: &str) -> (Vec<u32>, u8, u32) {
+    let (base, suffix) = name.split_once('-').unwrap_or((name, ""));
+    let nums = base.split('.').map(|p| p.parse().unwrap_or(0)).collect();
+    let suffix = suffix.to_ascii_lowercase();
+    let stage = if suffix.is_empty() { 2 } else if suffix.starts_with("rc") { 1 } else { 0 };
+    let n = suffix.rsplit(|c: char| !c.is_ascii_digit()).next().and_then(|d| d.parse().ok()).unwrap_or(0);
+    (nums, stage, n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,5 +283,14 @@ mod tests {
         let page = browse_with(&all, &BrowseQuery::default(), |_| false, |_| false, hint, 0.0);
         assert_eq!(page.total, 3);
         assert!(page.items.iter().all(|e| e.suggestion.is_none()));
+    }
+
+    #[test]
+    fn game_versions_keep_prereleases_only_until_released() {
+        let names = ["1.21.6-rc.1", "1.21.6", "1.22.0-pre.1", "1.22.0-rc.10", "1.22.0-rc.9", "1.22.0", "1.22.7", "1.23.0-pre.1", "1.23.0-rc.1", "1.23.0-pre.2", "1.9.0"];
+        assert_eq!(
+            listed_game_versions(names),
+            ["1.23.0-rc.1", "1.23.0-pre.2", "1.23.0-pre.1", "1.22.7", "1.22.0", "1.21.6", "1.9.0"]
+        );
     }
 }

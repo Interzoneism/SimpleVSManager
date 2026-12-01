@@ -654,7 +654,7 @@ pub struct TagCount {
 #[serde(rename_all = "camelCase")]
 pub struct BrowseFacets {
     pub tags: Vec<TagCount>,
-    /// Stable game versions, newest first.
+    /// Stable game versions and unreleased pre-releases, newest first.
     pub game_versions: Vec<String>,
 }
 
@@ -664,22 +664,8 @@ pub async fn browse_facets(state: State<'_, AppState>) -> AppResult<BrowseFacets
     let db = state.moddb()?;
     let (entries, _) = db.catalogue_shared(false).await.map_err(|e| AppError::msg(e.to_string()))?;
     let tags = moddb::browse::tag_counts(&entries).into_iter().map(|(name, count)| TagCount { name, count }).collect();
-    let mut game_versions: Vec<String> = db
-        .game_versions()
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|g| g.name)
-        .filter(|n| !n.contains('-'))
-        .collect();
-    game_versions.sort_by(|a, b| {
-        if svsm_core::version::is_candidate_newer(Some(a), Some(b)) {
-            std::cmp::Ordering::Less
-        } else {
-            std::cmp::Ordering::Greater
-        }
-    });
-    game_versions.dedup();
+    let names = db.game_versions().await.unwrap_or_default();
+    let game_versions = moddb::browse::listed_game_versions(names.iter().map(|g| g.name.as_str()));
     Ok(BrowseFacets { tags, game_versions })
 }
 
