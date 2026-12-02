@@ -555,12 +555,14 @@ pub(crate) async fn update_one<R: tauri::Runtime>(
     let result = {
         let _guard = state.mods_lock.lock_safe();
         let r = moddb::install_archive(&plan, &archive, db.cached_mods());
-        // Keep a disabled mod disabled under its new version.
-        if r.is_ok() && !m.is_active {
+        // Keep a disabled mod disabled under its new version. The game matches the version
+        // in the new file's modinfo.json, which can differ from the Mod DB's text ("v1.2.0").
+        if let (Ok(installed), false) = (&r, m.is_active) {
+            let version = svsm_core::mods::installed_version(installed).unwrap_or_else(|| new_version.clone());
             if let Ok((data, _)) = state.mod_roots() {
                 if let Ok(mut cs) = ClientSettings::load(&data) {
                     cs.set_active(&m.mod_id, m.version.as_deref(), true);
-                    cs.set_active(&m.mod_id, Some(&new_version), false);
+                    cs.set_active(&m.mod_id, Some(&version), false);
                     let _ = cs.save();
                 }
             }

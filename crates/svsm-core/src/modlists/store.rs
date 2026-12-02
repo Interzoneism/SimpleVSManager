@@ -146,6 +146,13 @@ fn modified_ms(path: &Path) -> Option<f64> {
     Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as f64)
 }
 
+/// The folder has an entry spelled exactly like `path`'s file name (on a case-insensitive file
+/// system, `exists()` is also true for other spellings).
+fn has_exact_entry(path: &Path) -> bool {
+    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else { return false };
+    std::fs::read_dir(dir).into_iter().flatten().flatten().any(|e| e.file_name() == name)
+}
+
 fn stem(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default()
 }
@@ -419,8 +426,20 @@ impl ModlistStore {
         let (new_path, _) = self.resolve(&new_id)?;
         let old = id.map(|i| self.resolve(i)).transpose()?.filter(|(_, k)| *k == ModlistKind::Group).map(|(p, _)| p);
         let renaming = old.as_ref().is_some_and(|o| o != &new_path);
-        if (old.is_none() || renaming) && new_path.exists() {
+        // A rename that only changes capitalization ("survival" -> "Survival"): on Windows and
+        // macOS the "new" file is the old one, so it already exists and must not be deleted
+        // after writing.
+        let case_only = renaming
+            && old.as_ref().is_some_and(|o| o.to_string_lossy().eq_ignore_ascii_case(&new_path.to_string_lossy()))
+            && new_path.exists()
+            && !has_exact_entry(&new_path);
+        if (old.is_none() || renaming) && new_path.exists() && !case_only {
             return Err(other(&new_path, format!("\"{name}\" already exists.")));
+        }
+        if let (true, Some(o)) = (case_only, old.as_ref()) {
+            self.write(o, &groups::group_to_json(def))?;
+            crate::fsutil::rename_with_retry(o, &new_path)?;
+            return Ok(new_id);
         }
         // Member references are relative to the group file; it stays in the same folder.
         self.write(&new_path, &groups::group_to_json(def))?;
@@ -616,9 +635,22 @@ mod tests {
         assert_eq!(view.members[2].id, None);
 
         // Rename moves the file.
-        let renamed = s.save_group(Some(&g), &GroupDefinition { name: Some("H".into()), ..def }).unwrap();
+        let renamed = s.save_group(Some(&g), &GroupDefinition { name: Some("H".into()), ..def.clone() }).unwrap();
         assert_eq!(renamed, "Modlists/H.svsmgroup");
         assert!(!g_path.exists());
+
+        // Changing only the capitalization works too, on case-insensitive file systems
+        // (Windows, macOS) as well, and keeps the group.
+        let recased = s.save_group(Some(&renamed), &GroupDefinition { name: Some("h".into()), ..def }).unwrap();
+        assert_eq!(recased, "Modlists/h.svsmgroup");
+        let names: Vec<String> = std::fs::read_dir(t.path().join("Modlists"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.ends_with(".svsmgroup"))
+            .collect();
+        assert_eq!(names, ["h.svsmgroup"]);
+        assert_eq!(s.load(&recased).unwrap().modlist.entries().len(), 4);
     }
 
     #[test]
