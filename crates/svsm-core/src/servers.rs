@@ -274,7 +274,13 @@ impl ServerStore {
     fn read(&self) -> ServerFile {
         match std::fs::read(&self.file) {
             Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|e| {
-                tracing::warn!("Could not read {}: {e}", self.file.display());
+                // The next change would write a list without these servers, so keep the damaged
+                // file (it can be fixed by hand) instead of losing it.
+                let keep = self.file.with_extension("json.damaged");
+                match std::fs::copy(&self.file, &keep) {
+                    Ok(_) => tracing::warn!("Could not read {}: {e}. Kept a copy as {}", self.file.display(), keep.display()),
+                    Err(c) => tracing::warn!("Could not read {}: {e} (and could not keep a copy: {c})", self.file.display()),
+                }
                 ServerFile::default()
             }),
             Err(_) => ServerFile::default(),
@@ -450,6 +456,19 @@ mod tests {
         {"serverName":"","serverIP":"play.example.com","playstyle":null,"mods":[],"maxPlayers":20,"players":"0","gameVersion":"1.22.0","hasPassword":true,"whitelisted":false},
         {"serverName":"No address","serverIP":"","mods":[]}
     ]}"#;
+
+    #[test]
+    fn a_damaged_server_file_is_kept() {
+        let t = tempfile::tempdir().unwrap();
+        let store = ServerStore::new(t.path());
+        let damaged = r#"{"servers":[{"id":"a","name":"Friends","address":"friends.example.com","addedMs":1}"#;
+        std::fs::write(t.path().join(FILE), damaged).unwrap();
+        assert!(store.list().is_empty());
+        // Adding a server starts a new list, but the old file survives next to it.
+        store.add_favorite("New", "new.example.com").unwrap();
+        assert_eq!(store.list().len(), 1);
+        assert_eq!(std::fs::read_to_string(t.path().join("servers.json.damaged")).unwrap(), damaged);
+    }
 
     #[test]
     fn parses_the_public_list() {

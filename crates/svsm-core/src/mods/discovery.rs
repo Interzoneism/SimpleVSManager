@@ -121,6 +121,11 @@ pub fn discover_mods(settings: &ClientSettings, game_dir: Option<&Path>) -> Disc
     DiscoveryResult { mods, icons, search_paths }
 }
 
+/// The version in the manifest of one installed mod (a zip or a folder), as the game sees it.
+pub fn installed_version(path: &Path) -> Option<String> {
+    load_entry(path).and_then(|(m, _)| m.version).map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
 /// The mods directly inside `dir` (no load statuses, icons or settings applied).
 pub(crate) fn scan_folder(dir: &Path) -> Vec<InstalledMod> {
     let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
@@ -573,6 +578,18 @@ mod tests {
         let paths = search_paths(&s, None);
         assert!(!paths.contains(&server), "{paths:?}");
         assert!(paths.contains(&t.path().join("ModsByServer")));
+    }
+
+    #[test]
+    fn reads_the_installed_version() {
+        let t = tempfile::tempdir().unwrap();
+        let zip = t.path().join("a.zip");
+        write_zip(&zip, &[("modinfo.json", br#"{"modid":"a","version":"v1.2.0"}"#)]);
+        assert_eq!(installed_version(&zip).as_deref(), Some("v1.2.0"));
+        std::fs::create_dir_all(t.path().join("folder")).unwrap();
+        std::fs::write(t.path().join("folder/modinfo.json"), r#"{"modid":"b","version":"2.0"}"#).unwrap();
+        assert_eq!(installed_version(&t.path().join("folder")).as_deref(), Some("2.0"));
+        assert_eq!(installed_version(&t.path().join("missing.zip")), None);
     }
 
     #[test]
