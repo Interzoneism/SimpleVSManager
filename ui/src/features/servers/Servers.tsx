@@ -331,7 +331,6 @@ function ServerCard({ title, address, listed, saved, gameVersion, selected, onSe
   return (
     <ModlistCard
       title={title}
-      kindIcon={listed ? "globe" : "lists"}
       rows={rows}
       facts={listed?.gameVersion ? [`VS ${listed.gameVersion}`] : []}
       date={saved?.lastJoinedMs ? `joined ${formatAgo(saved.lastJoinedMs)}` : undefined}

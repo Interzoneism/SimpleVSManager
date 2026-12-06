@@ -132,7 +132,7 @@ export function ModlistModsTable<R extends ModlistTableRow>(props: {
         return (
           <div key={id} className="cell col-name" role="gridcell" title={r.modId}>
             <span className="mod-name-button">
-              <Logo url={r.logoUrl ?? card?.logoUrl ?? null} name={name} className="mod-icon" />
+              <Logo url={r.logoUrl ?? card?.logoUrl ?? null} className="mod-icon" />
               <span className="mod-name">
                 <span className="mod-title">{name}</span>
                 <span className="mod-id">{r.modId}</span>

@@ -197,16 +197,6 @@ button.nav-button {
   background: var(--surface);
 }
 .setup-empty h2, .setup-empty p { margin: 0; }
-.empty-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 11px;
-  background: var(--palette-interactive-surface);
-  color: var(--accent);
-}
 .notice { background: var(--surface); border-left: 3px solid var(--accent); padding: 8px 10px; margin: 0 0 8px; }
 .notice.error-text { border-left-color: var(--palette-error); }
 
@@ -504,8 +494,6 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .mod-card.selected { border-color: var(--accent); background: var(--selection); }
-.card-logo { width: min(104px, 33%); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); flex: none; background: var(--palette-interactive-surface); }
-.card-logo.placeholder { display: inline-flex; align-items: center; justify-content: center; font-size: 38px; color: var(--palette-grey); }
 .card-body { display: flex; flex-direction: column; flex: 1; align-self: stretch; min-width: 0; gap: 4px; }
 .card-body > .muted { margin: 0; }
 .card-title, .card-summary { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -528,8 +516,6 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
    on under the (see-through) text panel instead of being shrunk. */
 .db-card-thumb { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; flex: none; background: var(--palette-interactive-surface); }
 .db-card-thumb img { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
-.db-card-thumb.placeholder { display: flex; align-items: center; justify-content: center; }
-.db-card-thumb.placeholder span { font-size: 64px; font-weight: 600; color: var(--palette-grey); opacity: 0.7; }
 .db-card-badges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 5px; pointer-events: none; }
 .db-card-badge {
   padding: 1px 8px; border-radius: var(--radius); font-size: 11.5px; font-weight: 600; line-height: 1.6;
@@ -632,17 +618,17 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 /* content-visibility clips to the card, so draw the focus ring inside it. */
 .modlist-card:focus-visible { outline-offset: -2px; }
 .modlist-card { width: 100%; flex-direction: column; align-items: stretch; gap: 10px; min-height: 0; }
+.modlist-card-icon-slot { width: 24px; height: 24px; flex: none; }
 .modlist-card-icon {
   display: grid;
   place-items: center;
-  width: 76px;
-  height: 76px;
-  align-self: flex-start;
+  height: 100%;
+  border-radius: var(--radius);
   color: var(--accent);
   background: var(--selection);
 }
-.modlist-card-icon .nerd-icon { font-size: 38px; }
-.modlist-card-icon .ui-icon { width: 34px; height: 34px; }
+.modlist-card-icon .nerd-icon { font-size: 15px; }
+.modlist-card-icon .ui-icon { width: 14px; height: 14px; }
 .modlist-card-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .modlist-card-badges .badge { margin: 0; }
 .quick-switch-option {
@@ -883,7 +869,8 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 
 .modlist-card-lines { display: flex; flex-direction: column; gap: 2px; color: var(--palette-text-secondary, var(--palette-grey)); }
 .modlist-card-lines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modlist-card-foot { display: flex; align-items: center; gap: 12px; height: 76px; min-width: 0; }
+.modlist-card-foot { min-width: 0; }
+.modlist-card:has(.modlist-card-icon-slot) .modlist-card-foot { padding-left: 32px; }
 /* Same space above and below the icon: card padding = gap under the title. */
 .modlist-card-grid .modlist-card { gap: 14px; padding: 14px; }
 .modlist-card-foot-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }

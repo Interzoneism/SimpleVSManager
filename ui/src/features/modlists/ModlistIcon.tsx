@@ -33,9 +33,9 @@ export function nerdGlyph(name: string | null | undefined) {
 }
 
 /** A modlist's chosen Nerd Font icon, or the default icon for its kind. */
-export function ModlistIcon({ icon, fallback }: { icon?: string | null; fallback: IconName }) {
+export function ModlistIcon({ icon, fallback }: { icon?: string | null; fallback?: IconName }) {
   const glyph = nerdGlyph(icon);
-  return glyph ? <span className="nerd-icon" aria-hidden="true">{glyph.glyph}</span> : <Icon name={fallback} />;
+  return glyph ? <span className="nerd-icon" aria-hidden="true">{glyph.glyph}</span> : fallback ? <Icon name={fallback} /> : null;
 }
 
 /** Searches labels and names (`sword` finds both Font Awesome and Material Design swords). */
@@ -109,8 +109,8 @@ export function IconPicker({ current, currentColor, fallback, busy = false, erro
               <button
                 type="button"
                 className={`icon-choice${icon === null ? " selected" : ""}`}
-                title="Default icon"
-                aria-label="Default icon"
+                title="No custom icon"
+                aria-label="No custom icon"
                 aria-pressed={icon === null}
                 onClick={() => setIcon(null)}
                 onDoubleClick={() => onPick(null, color)}

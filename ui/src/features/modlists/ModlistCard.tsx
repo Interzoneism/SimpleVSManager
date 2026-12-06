@@ -1,10 +1,9 @@
 import type { MouseEvent, ReactNode, Ref } from "react";
 import { Icon, type IconName } from "../../components/Icon";
-import { iconThemeClass, ModlistIcon } from "./ModlistIcon";
+import { iconThemeClass, ModlistIcon, nerdGlyph } from "./ModlistIcon";
 
-/** A modlist card: the title across the top, then the icon beside the facts. The description is
- * only in the details panel. */
-export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, date, badges, followers, following, published, stacked, selected, buttonRef, onSelect, onLoad, onContextMenu }: {
+/** A modlist card: an optional icon beside the title, then the facts. */
+export function ModlistCard({ title, icon, iconColor, kindIcon, showIconSlot = false, rows, facts, date, badges, followers, following, published, stacked, selected, buttonRef, onSelect, onLoad, onContextMenu }: {
   title: string;
   /** How many players follow this list: a people icon and the count in the top right corner. */
   followers?: number;
@@ -18,7 +17,8 @@ export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, dat
   icon?: string | null;
   /** Color theme id; `null` = default colors. */
   iconColor?: string | null;
-  kindIcon: IconName;
+  kindIcon?: IconName;
+  showIconSlot?: boolean;
   rows: ReactNode[];
   facts: string[];
   date?: string;
@@ -48,6 +48,15 @@ export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, dat
         }}
       >
         <span className="modlist-card-head">
+          {(showIconSlot || kindIcon) && (
+            <span className="modlist-card-icon-slot" aria-hidden="true">
+              {(nerdGlyph(icon) || kindIcon) && (
+                <span className={"modlist-card-icon" + iconThemeClass(iconColor)}>
+                  <ModlistIcon icon={icon} fallback={kindIcon} />
+                </span>
+              )}
+            </span>
+          )}
           <span className="card-title">{title}</span>
           {(!!followers || following || published) && (
             <span className="modlist-card-corner">
@@ -71,7 +80,6 @@ export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, dat
           )}
         </span>
         <span className="modlist-card-foot">
-          <span className={`card-logo modlist-card-icon${iconThemeClass(iconColor)}`}><ModlistIcon icon={icon} fallback={kindIcon} /></span>
           <span className="modlist-card-foot-meta">
             <span className="modlist-card-lines">
               {rows.map((row, i) => <span key={i} className="small">{row}</span>)}

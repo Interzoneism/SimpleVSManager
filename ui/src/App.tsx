@@ -258,7 +258,6 @@ export default function App() {
           {env.isError && <p className="empty-state error-text">Detection failed: {env.error.message}</p>}
           {env.data && !dataReady && tab !== "settings" && (
             <div className="setup-empty">
-              <span className="empty-icon"><Icon name="folder" /></span>
               <h2>Data folder not found</h2>
               <p className="muted">Set your Vintage Story data folder in Settings.</p>
               <button type="button" className="primary" onClick={() => setTab("settings")}><Icon name="settings" />Open Settings</button>
