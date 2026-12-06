@@ -97,16 +97,16 @@ export function UpdateDialog({ mods, db, progress, running, report, onStart, onC
           <span className="header-spacer" />
           {running ? (
             <button type="button" onClick={() => void cancelUpdates()}>
-              <Icon name="stop" />Stop after this one
+              Stop after this one
             </button>
           ) : done ? (
             <button type="button" className="primary" onClick={onClose}>
-              <Icon name="close" />Close
+              Close
             </button>
           ) : (
             <>
               <button type="button" onClick={onClose}>
-                <Icon name="close" />Cancel
+                Cancel
               </button>
               <button
                 type="button"
@@ -114,7 +114,7 @@ export function UpdateDialog({ mods, db, progress, running, report, onStart, onC
                 disabled={chosen.size === 0}
                 onClick={() => onStart(mods.filter((m) => chosen.has(m.key)).map((m) => m.key))}
               >
-                <Icon name="update" />Update {chosen.size === 1 ? "1 mod" : `${chosen.size} mods`}
+                Update {chosen.size === 1 ? "1 mod" : `${chosen.size} mods`}
               </button>
             </>
           )}

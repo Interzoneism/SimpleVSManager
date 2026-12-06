@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import type { ManagerReleaseNotes, ManagerUpdate } from "../../bindings";
 import { useManagerReleaseNotes, useOpenUrl } from "../../api";
 import { Modal } from "../modlists/Modal";
-import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
 import { linkClickHandler } from "../../lib/html";
 import { markdownToHtml, releaseNotesBody } from "../../lib/markdown";
@@ -37,7 +36,7 @@ function ReleasesLink() {
   const openUrl = useOpenUrl();
   return (
     <button type="button" className="link-button" onClick={() => openUrl.mutate(RELEASES_URL)} title={RELEASES_URL}>
-      <Icon name="external" />All releases on GitHub
+      All releases on GitHub
     </button>
   );
 }
@@ -65,12 +64,12 @@ export function ManagerUpdateDialog({ update, current, onInstall, onClose }: {
       <div className="modal-actions">
         <ReleasesLink />
         <span className="header-spacer" />
-        <button type="button" onClick={onClose}><Icon name="close" />Later</button>
+        <button type="button" onClick={onClose}>Later</button>
         {update.canInstall ? (
-          <button type="button" className="primary" onClick={onInstall}><Icon name="download" />Update and restart</button>
+          <button type="button" className="primary" onClick={onInstall}>Update and restart</button>
         ) : update.pageUrl ? (
           <button type="button" className="primary" onClick={() => openUrl.mutate(update.pageUrl!)}>
-            <Icon name="external" />Open the download page
+            Open the download page
           </button>
         ) : null}
       </div>
@@ -89,7 +88,7 @@ export function CurrentReleaseNotesDialog({ version, onClose }: { version?: stri
       <div className="modal-actions">
         <ReleasesLink />
         <span className="header-spacer" />
-        <button type="button" className="primary" onClick={onClose}><Icon name="close" />Close</button>
+        <button type="button" className="primary" onClick={onClose}>Close</button>
       </div>
     </Modal>
   );

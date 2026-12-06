@@ -80,7 +80,7 @@ export function LaunchDialog({ progress: p, backupPercent }: { progress: LaunchP
               void commands.cancelLaunch();
             }}
           >
-            <Icon name="stop" />{cancelling ? "Cancelling…" : "Cancel"}
+            {cancelling ? "Cancelling…" : "Cancel"}
           </button>
         )}
       </div>

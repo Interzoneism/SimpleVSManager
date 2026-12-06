@@ -464,14 +464,14 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
           <div className="link-row">
             {entry.published.changed && (
               <button type="button" className="primary" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => publishing.publish(entry)}>
-                <Icon name="published" />Publish changes
+                Publish changes
               </button>
             )}
             <button type="button" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => publishing.editDetails(entry)}>
-              <Icon name="edit" />Edit online details…
+              Edit online details…
             </button>
             <button type="button" className="link-button small" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => void publishing.unpublish(entry)}>
-              <Icon name="unpublish" size={13} />Unpublish…
+              Unpublish…
             </button>
           </div>
         </div>
@@ -488,7 +488,7 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
             {entry.subscription.updateAvailable && !entry.subscription.sourceGone && (
               <button type="button" className="primary" disabled={busy} onClick={onSync}><Icon name="update" />Get the update</button>
             )}
-            <button type="button" className="link-button small" disabled={busy} onClick={onUnsubscribe}><Icon name="unfollow" size={13} />Stop following</button>
+            <button type="button" className="link-button small" disabled={busy} onClick={onUnsubscribe}>Stop following</button>
           </div>
         </div>
       )}
@@ -520,7 +520,7 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
         >
           <Icon name="load" />Load…
         </button>
-        {entry.kind === "group" && <button type="button" disabled={busy} onClick={onEditGroup}><Icon name="edit" />Edit group…</button>}
+        {entry.kind === "group" && <button type="button" disabled={busy} onClick={onEditGroup}>Edit group…</button>}
         {canBePublished(entry) && !entry.published && (
           <button
             type="button"

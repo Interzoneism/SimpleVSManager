@@ -3,7 +3,6 @@ import type { ApplyReport, LoadMode, ModlistKind, ModlistProgress, ModlistSource
 import { cancelUpdates, useApplyModlist, useModlistPreview, useModlistProgress, useUpdateProgress } from "../../api";
 import { defaultMode, describePlan, type QuickSwitchPreference } from "./modlistView";
 import { Modal } from "./Modal";
-import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
 
 interface Props {
@@ -125,14 +124,14 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
         <div className="modal-actions">
           {report.backupId && (
             <button type="button" className="link-button small" onClick={() => onShowBackup(report.backupId!)}>
-              <Icon name="backup" size={13} />Show backup of previous mods
+              Show backup of previous mods
             </button>
           )}
           <span className="header-spacer" />
           {afterLoad && !report.cancelled && (
-            <button type="button" onClick={() => afterLoad.run(report)}><Icon name="play" />{afterLoad.label}</button>
+            <button type="button" onClick={() => afterLoad.run(report)}>{afterLoad.label}</button>
           )}
-          <button type="button" className="primary" onClick={onClose}><Icon name="close" />Close</button>
+          <button type="button" className="primary" onClick={onClose}>Close</button>
         </div>
       </Modal>
     );
@@ -236,12 +235,12 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
         {!running && lines.length > 0 && <span className="muted small">Your current mods are backed up first.</span>}
         <span className="header-spacer" />
         {running ? (
-          <button type="button" onClick={() => void cancelUpdates()}><Icon name="stop" />Stop after this one</button>
+          <button type="button" onClick={() => void cancelUpdates()}>Stop after this one</button>
         ) : (
           <>
-            <button type="button" onClick={onClose}><Icon name="close" />Cancel</button>
+            <button type="button" onClick={onClose}>Cancel</button>
             {!checkingQuick && afterLoad && plan && lines.length === 0 && (
-              <button type="button" className="primary" onClick={() => afterLoad.run(null)}><Icon name="play" />{afterLoad.label}</button>
+              <button type="button" className="primary" onClick={() => afterLoad.run(null)}>{afterLoad.label}</button>
             )}
             {!checkingQuick && !(afterLoad && plan && lines.length === 0) && <button
               type="button"
@@ -249,7 +248,7 @@ export function LoadModlistDialog({ os, source, kind, title, initialMode, quickS
               disabled={!plan || lines.length === 0}
               onClick={confirm}
             >
-              <Icon name={mode === "replace" ? "swap" : "load"} />{mode === "replace" ? "Switch" : "Load"}
+              {mode === "replace" ? "Switch" : "Load"}
             </button>}
           </>
         )}

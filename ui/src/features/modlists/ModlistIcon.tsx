@@ -136,13 +136,12 @@ export function IconPicker({ current, currentColor, fallback, busy = false, erro
           ))}
         </ul>
         {shown.length === 0 && <p className="muted small">No icons match.</p>}
-        <p className="muted small">Icons from Symbols Nerd Font (Font Awesome Free and Material Design Icons).</p>
       </div>
       <div className="modal-actions">
         <span className="header-spacer" />
-        <button type="button" onClick={onClose} disabled={busy}><Icon name="close" />Cancel</button>
+        <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
         <button type="button" className="primary" disabled={busy} onClick={() => onPick(icon, color)}>
-          <Icon name="check" />{busy ? "Saving…" : "Use this icon"}
+          {busy ? "Saving…" : "Use this icon"}
         </button>
       </div>
     </Modal>
