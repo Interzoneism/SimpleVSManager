@@ -61,6 +61,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             moddb_commands::browse_card_reports,
             updater::manager_update,
             updater::install_manager_update,
+            updater::manager_whats_new,
+            updater::manager_release_notes,
             moddb_commands::open_url,
             modlist_commands::list_modlists,
             modlist_commands::delete_modlists,
