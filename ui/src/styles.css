@@ -23,6 +23,7 @@ button {
   padding: 7px 12px;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: var(--material-bevel);
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 button:hover:not(:disabled) { background: var(--palette-base-surface-hover-glow); }
@@ -35,6 +36,8 @@ button.primary:hover:not(:disabled) { filter: brightness(1.1); background: var(-
 button.primary:disabled { background: var(--palette-interactive-disabled-surface); color: var(--palette-grey); }
 button.danger { color: var(--palette-error); }
 button.danger:hover:not(:disabled) { border-color: var(--palette-error); }
+button:is(.icon-button, .nav-button, .sort-button, .mod-name-button, .link-button, .section-toggle, .btn-quiet, .cfg-section-toggle, .switch, .offline-indicator, .db-card, .report-choice),
+.context-menu button, .menu-bar button, .library-status button { box-shadow: none; }
 button.icon-button { padding: 6px; background: transparent; border-color: transparent; }
 
 input[type="search"], select {
@@ -79,11 +82,11 @@ input::placeholder { color: var(--palette-grey); opacity: 1; }
   overflow: auto;
   border: 1px solid var(--palette-bevel-highlight);
   border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: 0 8px 24px #0006;
+  background: var(--menu-surface);
+  box-shadow: var(--material-bevel), 0 8px 24px #0006;
   outline: 0;
 }
-.context-menu-group + .context-menu-group { margin-top: 3px; padding-top: 3px; border-top: 1px solid var(--border); }
+.context-menu-group + .context-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--warm-divider); }
 .context-menu button {
   display: flex;
   width: 100%;
@@ -134,11 +137,12 @@ input::placeholder { color: var(--palette-grey); opacity: 1; }
   font-weight: 700;
   white-space: nowrap;
 }
+.brand-name { color: var(--secondary-accent); }
 .app-icon { flex: none; width: 28px; height: 28px; object-fit: contain; }
 .sidebar-nav { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; padding: 12px 2px 2px; }
 .nav-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .nav-bottom { margin-top: auto; }
-.nav-divider { height: 1px; margin: 8px 8px; background: var(--border); }
+.nav-divider { height: 1px; margin: 8px 8px; background: var(--warm-divider); }
 .sidebar-collapsed .nav-divider { margin-inline: 6px; }
 button.nav-button {
   justify-content: flex-start;
@@ -171,7 +175,9 @@ button.nav-button {
   gap: 12px;
   min-height: 64px;
   padding: 8px var(--workspace-padding);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--warm-divider);
+  background: var(--header-surface);
+  box-shadow: var(--material-bevel);
 }
 .menu-bar { display: flex; align-items: center; gap: 4px; flex: none; }
 .menu-bar button { padding: 4px 8px; border-color: transparent; background: transparent; }
@@ -183,7 +189,7 @@ button.nav-button {
 .manager-version { color: var(--palette-grey); font-size: 10px; opacity: 0.75; white-space: nowrap; }
 .profile-button { min-width: 0; max-width: 175px; font-size: 12px; }
 .profile-button span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.profile-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+.profile-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--secondary-accent); flex: none; }
 
 .app-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 16px var(--workspace-padding) var(--workspace-padding); }
 
@@ -210,6 +216,10 @@ button.nav-button {
 .warn-text { color: var(--palette-warning); }
 .ok-text { color: var(--palette-success); }
 .notice.warn-text { border-left-color: var(--palette-warning); }
+
+:is(.folder-card, .settings-section, .details, .config-list, .config-main, .modal, .setup-empty) {
+  box-shadow: var(--material-bevel);
+}
 
 /* --- Folders tab --- */
 .setup {
@@ -454,7 +464,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 .modal {
   width: min(760px, 92vw); max-height: 85vh; display: flex; flex-direction: column; overflow: auto;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 18px 20px; box-shadow: 0 16px 54px rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--material-bevel), 0 16px 54px rgba(0, 0, 0, 0.45);
 }
 .modal h2 { margin: 0 0 12px; font-size: 19px; color: var(--palette-white); }
 .modal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
