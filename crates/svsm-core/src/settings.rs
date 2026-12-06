@@ -261,6 +261,27 @@ impl Settings {
         Ok(())
     }
 
+    /// Creates a new profile and switches to it. With `copy_from`, it starts with that
+    /// profile's folders, game version and shortcut (a duplicate); otherwise with auto-detected
+    /// folders.
+    pub fn create_profile(&mut self, name: &str, copy_from: Option<&str>) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Give the profile a name.".into());
+        }
+        self.store_current_profile();
+        if self.profiles.iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
+            return Err(format!("There's already a profile called \"{name}\"."));
+        }
+        let mut profile = match copy_from {
+            Some(source) => self.profiles.iter().find(|p| p.name == source).cloned().ok_or("That profile doesn't exist.")?,
+            None => Profile::default(),
+        };
+        profile.name = name.to_string();
+        self.profiles.push(profile);
+        self.switch_profile(name)
+    }
+
     pub fn rename_profile(&mut self, old: &str, new: &str) -> Result<(), String> {
         let new = new.trim();
         if new.is_empty() {
@@ -470,5 +491,17 @@ mod profile_tests {
         assert_eq!(s.data_directory.as_deref(), Some("B"));
         s.delete_profile("Default").unwrap();
         assert_eq!(s.profile_names(), ["Heavy"]);
+    }
+
+    #[test]
+    fn creating_and_duplicating_profiles() {
+        let mut s = Settings { data_directory: Some("D:/vs".into()), ..Default::default() };
+        s.create_profile("Copy", Some("Default")).unwrap();
+        assert_eq!((s.active_profile.as_str(), s.data_directory.as_deref()), ("Copy", Some("D:/vs")));
+        assert!(s.create_profile("copy", None).is_err());
+        assert!(s.create_profile("Nope", Some("Missing")).is_err());
+        s.create_profile("Fresh", None).unwrap();
+        assert_eq!((s.active_profile.as_str(), s.data_directory.as_deref()), ("Fresh", None));
+        assert_eq!(s.profile_names(), ["Default", "Copy", "Fresh"]);
     }
 }

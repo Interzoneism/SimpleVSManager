@@ -1366,3 +1366,25 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 .launch-progress { min-width: min(420px, 80vw); }
 .launch-progress progress { width: 100%; }
 .launch-started { display: flex; align-items: center; gap: 6px; color: var(--palette-success); }
+
+/* Game profiles dialog */
+.profiles-intro { margin: 0 0 12px; }
+.profile-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.profile-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.profile-row.active { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.profile-row-main { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.profile-name { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.profile-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--palette-white); }
+.profile-name .badge { margin: 0; }
+.profile-dot.inactive { background: var(--palette-grey); opacity: .5; }
+.profile-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.profile-rename { display: flex; align-items: center; gap: 6px; flex: 1; }
+.profile-rename input { flex: 1; min-width: 0; }
+.profile-folders { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 6px 0 0 15px; font-size: 12px; }
+.profile-folders dt { color: var(--palette-grey); }
+.profile-folders dd { margin: 0; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.profile-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.profile-create { margin-top: 14px; }
+.profile-create h3 { margin: 0 0 6px; font-size: 14px; color: var(--palette-white); }
+.profile-create-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.profile-create-row input { flex: 1 1 180px; min-width: 0; }

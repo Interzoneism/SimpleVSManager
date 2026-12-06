@@ -764,7 +764,7 @@ async saveModConfig(relativePath: string, text: string) : Promise<Result<ConfigF
 }
 },
 /**
- * Switches, creates (switching to a new name), renames or deletes a game profile.
+ * Switches, creates (or duplicates), renames or deletes a game profile.
  */
 async changeProfile(change: ProfileChange) : Promise<Result<DetectedEnvironment, AppError>> {
     try {
@@ -1702,7 +1702,11 @@ modUsageTracking: boolean | null }
  * others are stored here and swapped in when switching.
  */
 export type Profile = { name: string; gameDirectory: string | null; dataDirectory: string | null; targetGameVersion: string | null; customShortcutPath: string | null }
-export type ProfileChange = { action: "switch"; name: string } | { action: "rename"; from: string; to: string } | { action: "delete"; name: string }
+export type ProfileChange = { action: "switch"; name: string } | 
+/**
+ * A new profile, switched to; `copy_from` duplicates that profile's folders.
+ */
+{ action: "create"; name: string; copyFrom: string | null } | { action: "rename"; from: string; to: string } | { action: "delete"; name: string }
 /**
  * One server from the public list.
  */
