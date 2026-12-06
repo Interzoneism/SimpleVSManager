@@ -11,6 +11,7 @@ pub mod environment;
 pub mod error;
 mod fsutil;
 pub mod game_process;
+pub mod game_install;
 pub mod game_version;
 pub mod host;
 pub mod legacy_config;

@@ -25,6 +25,7 @@ import {
   type ModShelf,
   type PreferencesPatch,
   type BackupProgress,
+  type GameInstallProgress,
   type MorePreferences,
   type ProfileChange,
   type ConfigLinkChange,
@@ -822,6 +823,32 @@ export function useProfileGameVersions(env: DetectedEnvironment) {
     queryKey: ["profileGameVersions", s.activeProfile, env.gameVersion, s.profiles.map((p) => `${p.name}|${p.gameDirectory ?? ""}`).join("\n")],
     queryFn: () => unwrap(commands.profileGameVersions()),
   });
+}
+
+/** Game versions that can be downloaded for a new profile (empty on Windows). */
+export function useInstallableGameVersions(enabled: boolean) {
+  return useQuery({ queryKey: ["installableGameVersions"], queryFn: () => unwrap(commands.installableGameVersions()), enabled, staleTime: 10 * 60_000 });
+}
+
+export function useInstallGameVersion() {
+  return useMutation({ mutationFn: (version: string) => unwrap(commands.installGameVersion(version)) });
+}
+
+export function useGameInstallProgress(onProgress: (p: GameInstallProgress) => void) {
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    void events.gameInstallProgress
+      .listen((e) => onProgress(e.payload))
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [onProgress]);
 }
 
 export const useChangeProfile = () => useEnvironmentMutation<ProfileChange>((c) => commands.changeProfile(c));

@@ -32,6 +32,15 @@ pub struct BackupProgress {
     pub label: String,
 }
 
+/// Progress of downloading and unpacking a game version for a new profile.
+#[derive(Debug, Clone, Serialize, specta::Type, tauri_specta::Event)]
+#[serde(rename_all = "camelCase")]
+pub struct GameInstallProgress {
+    /// `None` while unpacking (no percentage).
+    pub percent: Option<f64>,
+    pub label: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum LaunchStage {

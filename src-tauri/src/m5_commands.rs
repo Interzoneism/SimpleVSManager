@@ -267,6 +267,64 @@ pub async fn profile_game_versions(state: State<'_, AppState>) -> AppResult<std:
     Ok(out)
 }
 
+/// Game versions that can be downloaded for a new profile. Empty on Windows, where the official
+/// installer can't put a second version beside the first.
+#[tauri::command]
+#[specta::specta]
+pub async fn installable_game_versions(state: State<'_, AppState>) -> AppResult<Vec<svsm_core::game_install::GameDownload>> {
+    let env = state.environment();
+    if svsm_core::game_install::platform_key(env.os).is_none() {
+        return Ok(Vec::new());
+    }
+    if env.settings.offline_mode {
+        return Err(AppError::msg("Offline mode is on. Turn it off to download game versions."));
+    }
+    svsm_core::game_install::fetch_versions(svsm_core::game_install::VERSIONS_URL, env.os).await.map_err(AppError::msg)
+}
+
+/// Downloads and unpacks a game version into `<manager folder>/Game Versions/<version>` (or
+/// reuses it if it is already there) and returns its game folder. Emits `GameInstallProgress`.
+#[tauri::command]
+#[specta::specta]
+pub async fn install_game_version(app: AppHandle, state: State<'_, AppState>, version: String) -> AppResult<String> {
+    use svsm_core::game_install as gi;
+    let env = state.environment();
+    let manager = PathBuf::from(&env.manager_dir.path);
+    if let Some(dir) = gi::installed_game_folder(&manager, &version, env.os) {
+        return Ok(dir.to_string_lossy().into_owned());
+    }
+    if env.settings.offline_mode {
+        return Err(AppError::msg("Offline mode is on. Turn it off to download game versions."));
+    }
+    let list = gi::fetch_versions(gi::VERSIONS_URL, env.os).await.map_err(AppError::msg)?;
+    let d = list.into_iter().find(|d| d.version == version).ok_or_else(|| AppError::msg(format!("Vintage Story {version} can't be downloaded for this computer.")))?;
+    let dest = gi::install_dir(&manager, &version);
+    // A folder from an earlier attempt that never finished: start over.
+    if dest.exists() {
+        let _ = std::fs::remove_dir_all(&dest);
+    }
+    let archive = manager.join("Game Versions").join(".downloads").join(&d.filename);
+    let label = format!("Downloading Vintage Story {version} ({})", d.size);
+    let _ = crate::events::GameInstallProgress { percent: Some(0.0), label: label.clone() }.emit(&app);
+    let mut last = -1.0f64;
+    gi::download(&d, &archive, |p| {
+        if p - last >= 1.0 || p >= 100.0 {
+            last = p;
+            let _ = crate::events::GameInstallProgress { percent: Some(p), label: label.clone() }.emit(&app);
+        }
+    })
+    .await
+    .map_err(AppError::msg)?;
+    let _ = crate::events::GameInstallProgress { percent: None, label: format!("Unpacking Vintage Story {version}") }.emit(&app);
+    let os = env.os;
+    let (archive2, dest2) = (archive.clone(), dest.clone());
+    let result = tauri::async_runtime::spawn_blocking(move || gi::unpack(&archive2, &dest2, os)).await.map_err(|e| AppError::msg(e.to_string()))?;
+    let _ = std::fs::remove_file(&archive);
+    let game = result.map_err(AppError::msg)?;
+    tracing::info!("Installed Vintage Story {version} into {}", game.display());
+    Ok(game.to_string_lossy().into_owned())
+}
+
 /// `<parent of base>/VintagestoryData-<name>`, with a number added if that is taken.
 fn new_data_folder(base: &Path, name: &str) -> PathBuf {
     let parent = base.parent().unwrap_or(base);

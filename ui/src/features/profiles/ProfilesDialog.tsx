@@ -1,7 +1,15 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ask, open } from "@tauri-apps/plugin-dialog";
-import type { DetectedEnvironment } from "../../bindings";
-import { useChangeProfile, useProfileGameVersions, useSetDataDirectory, useSetGameDirectory } from "../../api";
+import type { DetectedEnvironment, GameInstallProgress } from "../../bindings";
+import {
+  useChangeProfile,
+  useGameInstallProgress,
+  useInstallableGameVersions,
+  useInstallGameVersion,
+  useProfileGameVersions,
+  useSetDataDirectory,
+  useSetGameDirectory,
+} from "../../api";
 import { Modal } from "../modlists/Modal";
 import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
@@ -18,10 +26,11 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
   const change = useChangeProfile();
   const setGame = useSetGameDirectory();
   const setData = useSetDataDirectory();
-  useErrorToast(change.error ?? setGame.error ?? setData.error);
+  const install = useInstallGameVersion();
+  useErrorToast(change.error ?? setGame.error ?? setData.error ?? install.error);
   const s = env.settings;
   const names = profileNames(env);
-  const busy = change.isPending || setGame.isPending || setData.isPending;
+  const busy = change.isPending || setGame.isPending || setData.isPending || install.isPending;
   const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
   const versions = useProfileGameVersions(env).data ?? {};
   const [newName, setNewName] = useState("");
@@ -31,6 +40,13 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
   const [newGame, setNewGame] = useState<string | null>(null);
   /** null = a new, empty data folder. */
   const [newData, setNewData] = useState<string | null>(null);
+  /** Download this game version for the new profile (Linux and macOS). */
+  const [installVersion, setInstallVersion] = useState<string | null>(null);
+  const [showVersions, setShowVersions] = useState(false);
+  const canInstall = env.os !== "windows";
+  const installable = useInstallableGameVersions(canInstall && showVersions);
+  const [progress, setProgress] = useState<GameInstallProgress | null>(null);
+  useGameInstallProgress(useCallback((p: GameInstallProgress) => setProgress(p), []));
   const nameInput = useRef<HTMLInputElement>(null);
 
   const pick = async (title: string, current: string | undefined, apply: (p: string) => void) => {
@@ -50,17 +66,33 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
     setCopyFrom(null);
     setNewGame(null);
     setNewData(null);
+    setInstallVersion(null);
+    setShowVersions(false);
+    setProgress(null);
   };
 
-  const create = () =>
+  const create = async () => {
+    let game = newGame;
+    if (!copyFrom && installVersion) {
+      setProgress(null);
+      try {
+        game = await install.mutateAsync(installVersion);
+      } catch {
+        return; // shown as a toast
+      } finally {
+        setProgress(null);
+      }
+    }
     change.mutate(
       {
         action: "create",
         name: newName,
-        folders: copyFrom ? { kind: "copy", profile: copyFrom } : { kind: "folders", gameDirectory: newGame, dataDirectory: newData },
+        folders: copyFrom ? { kind: "copy", profile: copyFrom } : { kind: "folders", gameDirectory: game, dataDirectory: newData },
       },
       { onSuccess: resetNew },
     );
+  };
+  const chosenDownload = installable.data?.find((d) => d.version === installVersion);
 
   const remove = async (name: string) => {
     const ok = await ask(`Delete the profile "${name}"?\n\nOnly the profile is removed. Its game and data folders stay as they are.`, {
@@ -186,7 +218,9 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
         <h3>New profile</h3>
         <div className="profile-create-row">
           <input ref={nameInput} type="text" placeholder="Profile name" aria-label="New profile name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <button type="submit" className="primary" disabled={!newName.trim() || busy}><Icon name="plus" />Create and switch</button>
+          <button type="submit" className="primary" disabled={!newName.trim() || busy || (showVersions && !installVersion && !copyFrom)}>
+            <Icon name={installVersion && !copyFrom ? "download" : "plus"} />{installVersion && !copyFrom ? "Install, create and switch" : "Create and switch"}
+          </button>
         </div>
         {copyFrom ? (
           <p className="muted small profile-create-note">
@@ -197,14 +231,62 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
           <dl className="profile-folders profile-create-folders">
             <dt>Game folder</dt>
             <dd>
-              <span className="profile-path" title={newGame ?? env.gameDir?.path}>
-                {newGame ?? `Same as now${env.gameVersion ? ` (Vintage Story ${env.gameVersion})` : ""}`}
+              <span className="profile-path" title={installVersion ? undefined : newGame ?? env.gameDir?.path}>
+                {installVersion
+                  ? `Download Vintage Story ${installVersion}${chosenDownload?.size ? ` (${chosenDownload.size})` : ""}`
+                  : newGame ?? `Same as now${env.gameVersion ? ` (Vintage Story ${env.gameVersion})` : ""}`}
               </span>
-              <button type="button" className="link-button small" onClick={() => pick("Choose the game folder for the new profile", newGame ?? env.gameDir?.path, setNewGame)}>
+              <button
+                type="button"
+                className="link-button small"
+                disabled={busy}
+                onClick={() => pick("Choose the game folder for the new profile", newGame ?? env.gameDir?.path, (p) => {
+                  setNewGame(p);
+                  setInstallVersion(null);
+                  setShowVersions(false);
+                })}
+              >
                 Choose…
               </button>
-              {newGame && <button type="button" className="link-button small" onClick={() => setNewGame(null)}>Use the current one</button>}
+              {canInstall && !showVersions && (
+                <button type="button" className="link-button small" disabled={busy} onClick={() => setShowVersions(true)}>Install a version…</button>
+              )}
+              {(newGame || installVersion || showVersions) && (
+                <button
+                  type="button"
+                  className="link-button small"
+                  disabled={busy}
+                  onClick={() => {
+                    setNewGame(null);
+                    setInstallVersion(null);
+                    setShowVersions(false);
+                  }}
+                >
+                  Use the current one
+                </button>
+              )}
             </dd>
+            {showVersions && (
+              <>
+                <dt>Version</dt>
+                <dd>
+                  {installable.isPending ? (
+                    <span className="muted">Getting the list of versions…</span>
+                  ) : installable.isError ? (
+                    <span className="error-text">{String(installable.error)}</span>
+                  ) : (
+                    <select aria-label="Game version to install" value={installVersion ?? ""} disabled={busy} onChange={(e) => setInstallVersion(e.target.value || null)}>
+                      <option value="">Pick a version…</option>
+                      {installable.data?.map((d) => (
+                        <option key={d.version} value={d.version}>
+                          {d.version}{d.prerelease ? " (pre-release)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </dd>
+              </>
+            )}
             <dt>Data folder</dt>
             <dd>
               <span className="profile-path" title={newData ?? undefined}>{newData ?? "A new, empty folder named after the profile"}</span>
@@ -214,6 +296,12 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
               {newData && <button type="button" className="link-button small" onClick={() => setNewData(null)}>Make a new one</button>}
             </dd>
           </dl>
+        )}
+        {install.isPending && (
+          <div className="profile-install-progress" role="status">
+            <span className="small">{progress?.label ?? `Downloading Vintage Story ${installVersion}`}…</span>
+            <progress max={100} value={progress?.percent ?? undefined} />
+          </div>
         )}
       </form>
       <div className="modal-actions">

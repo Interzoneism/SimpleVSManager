@@ -106,6 +106,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             m5_commands::save_mod_config,
             m5_commands::change_profile,
             m5_commands::profile_game_versions,
+            m5_commands::installable_game_versions,
+            m5_commands::install_game_version,
             m5_commands::update_more_preferences,
             cloud_commands::answer_play_sessions,
             world_commands::list_worlds,
@@ -126,7 +128,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             install_links::install_links_configurable,
             install_links::set_install_link_handler,
         ])
-        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress, install_links::InstallLinkReceived])
+        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::GameInstallProgress, events::LaunchProgress, install_links::InstallLinkReceived])
 }
 
 pub fn typescript_exporter() -> specta_typescript::Typescript {
