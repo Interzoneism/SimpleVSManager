@@ -336,6 +336,30 @@ async installManagerUpdate() : Promise<Result<null, AppError>> {
 }
 },
 /**
+ * The changelog to show on the first run after the manager was updated, once. `None` on any
+ * other run, for a fresh install, in offline mode, or when GitHub can't be reached (then it
+ * is tried again next run).
+ */
+async managerWhatsNew() : Promise<Result<ManagerChangelog | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("manager_whats_new") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The running version's release notes (Help's "What's new").
+ */
+async managerReleaseNotes() : Promise<Result<ManagerChangelog, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("manager_release_notes") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Opens an http(s) link (Mod DB pages, links inside descriptions) in the default browser.
  */
 async openUrl(url: string) : Promise<Result<null, AppError>> {
@@ -1322,11 +1346,31 @@ export type LookupMode =
  * Ask the Mod DB for everything.
  */
 "force"
+/**
+ * What changed in the running manager version, newest release first.
+ */
+export type ManagerChangelog = { 
+/**
+ * The running version.
+ */
+current: string; 
+/**
+ * The version that ran before, when known.
+ */
+previous: string | null; releases: ManagerReleaseNotes[] }
 export type ManagerFolderMove = { folder: string; 
 /**
  * Some files of the old folder were in use and stayed behind (the copy is complete).
  */
 oldFolderLeft: boolean }
+/**
+ * One manager release's notes.
+ */
+export type ManagerReleaseNotes = { version: string; 
+/**
+ * Release notes (Markdown) as written on GitHub, if any.
+ */
+notes: string | null; pageUrl: string | null }
 export type ManagerUpdate = { version: string; 
 /**
  * The release page, for notes and manual downloads.
@@ -1841,7 +1885,11 @@ customShortcutPath: string | null;
 /**
  * Set once the 2.x custom shortcut was copied over.
  */
-legacyShortcutImported: boolean }
+legacyShortcutImported: boolean; 
+/**
+ * The manager version that last ran, so the first run of a newer one can show what changed.
+ */
+lastRunVersion: string | null }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.
