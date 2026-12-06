@@ -21,6 +21,7 @@ import {
   type LookupMode,
   type ModDbStatus,
   type ModList,
+  type ModShelf,
   type PreferencesPatch,
   type BackupProgress,
   type MorePreferences,
@@ -96,6 +97,29 @@ export const useSetCloseAfterLaunch = () =>
   useEnvironmentMutation<boolean>((v) => commands.setCloseAfterLaunch(v));
 export const useSetCustomShortcut = () =>
   useEnvironmentMutation<string | null>((p) => commands.setCustomShortcut(p));
+
+/** Saves the Installed mods shelves; shown right away, rolled back if saving fails. */
+export function useSetModShelves() {
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: "mod-shelves" },
+    mutationFn: (shelves: ModShelf[]) => unwrap(commands.setModShelves(shelves)),
+    onMutate: async (shelves: ModShelf[]) => {
+      await client.cancelQueries({ queryKey: queryKeys.environment });
+      const previous = client.getQueryData<DetectedEnvironment>(queryKeys.environment);
+      if (previous) client.setQueryData(queryKeys.environment, { ...previous, settings: { ...previous.settings, modShelves: shelves } });
+      return { previous };
+    },
+    onError: (_e, _shelves, context) => {
+      if (context?.previous) client.setQueryData(queryKeys.environment, context.previous);
+    },
+    onSuccess: (env) => {
+      // A newer edit may already be queued; keep its optimistic shelves until it lands.
+      if (client.isMutating({ predicate: (m) => m.options.scope?.id === "mod-shelves" }) > 1) return;
+      client.setQueryData(queryKeys.environment, env);
+    },
+  });
+}
 
 /** Moves the manager folder (`null` = back to the default place). Restart afterwards. */
 export function useMoveManagerFolder() {
