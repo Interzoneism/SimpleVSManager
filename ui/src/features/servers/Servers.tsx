@@ -160,7 +160,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
           />
           <button type="button" onClick={() => setDialog({ kind: "edit", server: null })}><Icon name="plus" />Add server</button>
           {view === "public" && (
-            <button type="button" disabled={listed.isFetching} onClick={() => void listed.refetch()}>
+            <button type="button" disabled={listed.isFetching} data-page-refresh onClick={() => void listed.refetch()}>
               <Icon name="refresh" />{listed.isFetching ? "Refreshing…" : "Refresh"}
             </button>
           )}
@@ -210,7 +210,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
               {listed.isError && (
                 <div className="notice error-text">
                   {listed.error.message}{" "}
-                  <button type="button" className="link-button" onClick={() => void listed.refetch()}>Try again</button>
+                  <button type="button" className="link-button" data-page-refresh onClick={() => void listed.refetch()}>Try again</button>
                 </div>
               )}
               {publicList && (

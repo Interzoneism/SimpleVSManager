@@ -35,7 +35,7 @@ export function SetupOverview({ env }: { env: DetectedEnvironment }) {
       <section className="settings-section settings-folders" aria-labelledby="folders-heading">
         <div className="setup-toolbar">
           <h2 id="folders-heading">Game and data folders</h2>
-          <button type="button" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+          <button type="button" data-page-refresh onClick={() => refresh.mutate()} disabled={refresh.isPending}>
             <Icon name="search" />{refresh.isPending ? "Searching…" : "Search again"}
           </button>
         </div>

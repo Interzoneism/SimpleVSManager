@@ -96,6 +96,7 @@ input::placeholder { color: var(--palette-grey); opacity: 1; }
   overflow-wrap: anywhere;
 }
 .context-menu button:focus-visible { outline-offset: -2px; background: var(--palette-base-surface-hover-glow); }
+.context-menu kbd { margin-left: auto; padding-left: 12px; color: var(--palette-grey); font: inherit; white-space: nowrap; }
 .context-menu button:disabled { opacity: .65; }
 .context-menu-swatches { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px; min-width: 270px; }
 .context-menu button.menu-swatch {
@@ -172,6 +173,9 @@ button.nav-button {
   padding: 8px var(--workspace-padding);
   border-bottom: 1px solid var(--border);
 }
+.menu-bar { display: flex; align-items: center; gap: 4px; flex: none; }
+.menu-bar button { padding: 4px 8px; border-color: transparent; background: transparent; }
+.menu-bar button[aria-expanded="true"] { border-color: var(--border); background: var(--selection); }
 .header-spacer { flex: 1; }
 .sidebar-toggle { color: var(--palette-grey); }
 .header-versions { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }

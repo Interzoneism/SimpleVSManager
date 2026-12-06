@@ -293,6 +293,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
           <button
             type="button"
             className="toolbar-end"
+            data-page-refresh
             disabled={refresh.isPending || offline}
             title={offline ? "Offline mode is on" : undefined}
             onClick={() => refresh.mutate()}
