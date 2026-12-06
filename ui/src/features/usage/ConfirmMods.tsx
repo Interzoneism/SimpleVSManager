@@ -82,14 +82,14 @@ export function ConfirmMods({ enabled, onOpenMod }: { enabled: boolean; onOpenMo
           {submit.isPending && <p className="muted small">Sending {sent + 1} of {chosen.size}…</p>}
           <div className="modal-actions">
             <button type="button" className="link-button small" disabled={answer.isPending} onClick={() => answer.mutate({ keys: [], stop: true }, { onSuccess: () => setOpen(false) })}>
-              Don't ask again
+              <Icon name="bellOff" size={13} />Don't ask again
             </button>
             <span className="header-spacer" />
             <button type="button" disabled={answer.isPending} onClick={() => answer.mutate({ keys: data.mods.map((m) => m.key), stop: false }, { onSuccess: () => setOpen(false) })}>
-              Skip these
+              <Icon name="skip" />Skip these
             </button>
             <button type="button" className="primary" disabled={chosen.size === 0 || submit.isPending} onClick={() => void send()}>
-              Report {chosen.size} as working
+              <Icon name="check" />Report {chosen.size} as working
             </button>
           </div>
         </Modal>

@@ -103,7 +103,7 @@ export function useOnlineModlistSections({
         title={entry.name ?? "Unnamed modlist"}
         icon={entry.icon}
         iconColor={entry.iconColor}
-        showIconSlot
+        kindIcon="community"
         rows={rows}
         facts={facts}
         date={entry.updatedMs ? formatAgo(entry.updatedMs) : undefined}

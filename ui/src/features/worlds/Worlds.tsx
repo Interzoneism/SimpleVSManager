@@ -103,7 +103,7 @@ export function Worlds({ os, enabled }: { os: Os; enabled: boolean }) {
             <ModlistSection
               title="Worlds"
               count={shown.length}
-              empty={shown.length ? undefined : search.trim() ? "No matches." : "No worlds yet."}
+              empty={shown.length ? undefined : search.trim() ? "No matches." : "No worlds yet. Worlds you create in the game show up here."}
             >
               {shown.map((w) => (
                 <WorldCard
@@ -261,8 +261,8 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
           <>No modlist linked. Link one and playing this world switches your mods to it first.</>
         )}
         <div className="link-row">
-          <button type="button" disabled={busy} onClick={onLink}>{linked ? "Change modlist…" : "Link a modlist…"}</button>
-          {linked && <button type="button" className="link-button small" disabled={busy} onClick={onUnlink}>Unlink</button>}
+          <button type="button" disabled={busy} onClick={onLink}><Icon name="lists" />{linked ? "Change modlist…" : "Link a modlist…"}</button>
+          {linked && <button type="button" className="link-button small" disabled={busy} onClick={onUnlink}><Icon name="close" size={13} />Unlink</button>}
         </div>
       </div>
 
@@ -272,7 +272,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
           {launching ? "Backing up and starting…" : needsSwitch ? "Switch mods and play" : "Play"}
         </button>
       </div>
-      <p className="muted small">Playing makes a backup and keeps the five newest copies.</p>
+      <p className="muted small">The world is backed up before it starts. The newest 5 copies are kept.</p>
 
       <dl className="details-facts">
         <dt>Size</dt><dd>{formatBytes(w.sizeBytes)}</dd>
@@ -283,7 +283,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
       <div className="details-section">
         <h3>Last launches</h3>
         {w.launches.length === 0 ? (
-          <p className="muted small">No launches recorded.</p>
+          <p className="muted small">None yet. Launches are remembered from now on, from here and from the Launch button.</p>
         ) : (
           <ol className="world-launches">{w.launches.map((l) => <LaunchItem key={l.atMs} launch={l} />)}</ol>
         )}
@@ -295,7 +295,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
           {w.backupsBytes > 0 && <span className="muted small">{formatBytes(w.backupsBytes)}</span>}
         </div>
         {w.backups.length === 0 && !w.hasBeforeRestore ? (
-          <p className="muted small">No backups yet.</p>
+          <p className="muted small">None yet. Playing from here makes one first.</p>
         ) : (
           <table className="backup-table">
             <tbody>
@@ -304,7 +304,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
                   <td>{formatDateTime(b.createdMs)}</td>
                   <td>{formatBytes(b.sizeBytes)}</td>
                   <td className="backup-actions">
-                    <button type="button" disabled={busy} onClick={() => onRestore(b)}>Restore…</button>{" "}
+                    <button type="button" disabled={busy} onClick={() => onRestore(b)}><Icon name="history" />Restore…</button>{" "}
                     <button type="button" className="danger" disabled={busy} onClick={() => onDelete(b)} aria-label="Delete copy" title="Delete copy"><Icon name="trash" /></button>
                   </td>
                 </tr>
@@ -314,7 +314,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
                   <td>Before your last restore</td>
                   <td />
                   <td className="backup-actions">
-                    <button type="button" disabled={busy} onClick={() => onRestore(null)}>Undo restore…</button>{" "}
+                    <button type="button" disabled={busy} onClick={() => onRestore(null)}><Icon name="undo" />Undo restore…</button>{" "}
                     <button type="button" className="danger" disabled={busy} onClick={() => onDelete(null)} aria-label="Delete copy" title="Delete copy"><Icon name="trash" /></button>
                   </td>
                 </tr>

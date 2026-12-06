@@ -7,28 +7,23 @@ import { toast } from "./Toast";
  * `swatch` makes a colour dot (a CSS colour, or `null` for "no colour"); a group of only swatches
  * is laid out as one row, with `label` as each dot's name.
  */
-export type MenuAction = {
+type Action = {
   label: string; run: () => void | Promise<void>; disabled?: boolean; danger?: boolean; checked?: boolean; keepOpen?: boolean;
   swatch?: string | null;
-  shortcut?: string;
-  keyShortcut?: string;
 };
-export type MenuGroups = (MenuAction | false | undefined)[][];
+type Groups = (Action | false | undefined)[][];
 /** `below` opens the menu under the clicked control (a menu button) instead of at the pointer. */
-type OpenMenu = (event: ReactMouseEvent<HTMLElement>, label: string, groups: MenuGroups, options?: { below?: boolean; onHorizontal?: (step: number) => void }) => void;
+type OpenMenu = (event: ReactMouseEvent<HTMLElement>, label: string, groups: Groups, options?: { below?: boolean }) => void;
 type Menu = {
   x: number;
   y: number;
   label: string;
-  groups: MenuAction[][];
-  onHorizontal?: (step: number) => void;
+  groups: Action[][];
   trigger: HTMLElement | null;
 };
 
 const ContextMenu = createContext<OpenMenu>(() => {});
-const DismissContextMenu = createContext(() => {});
 export const useContextMenu = () => useContext(ContextMenu);
-export const useDismissContextMenu = () => useContext(DismissContextMenu);
 export const copyText = (text: string) => navigator.clipboard.writeText(text);
 
 const textControl = 'textarea, input:not([type]), input:is([type="text"], [type="search"], [type="url"], [type="tel"], [type="password"])';
@@ -50,10 +45,9 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
       ? event.currentTarget
       : event.currentTarget.querySelector<HTMLElement>("button:enabled") ?? event.currentTarget.querySelector<HTMLElement>(focusable);
     const rect = options?.below ? event.currentTarget.getBoundingClientRect() : null;
-    setMenu((current) => options?.onHorizontal && current?.trigger === trigger ? null : {
+    setMenu({
       x: rect ? rect.left : event.clientX, y: rect ? rect.bottom + 2 : event.clientY, label, trigger,
-      groups: groups.map((group) => group.filter((item): item is MenuAction => !!item)).filter((group) => group.length > 0),
-      onHorizontal: options?.onHorizontal,
+      groups: groups.map((group) => group.filter((item): item is Action => !!item)).filter((group) => group.length > 0),
     });
   }, []);
 
@@ -118,16 +112,13 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
       Math.max(edge, Math.min(start + size <= limit - edge ? start : start - size, limit - size - edge));
     node.style.left = `${fit(menu.x, width, window.innerWidth)}px`;
     node.style.top = `${fit(menu.y, height, window.innerHeight)}px`;
-    if (!node.contains(document.activeElement) || document.activeElement === node) {
-      (node.querySelector<HTMLElement>("button:enabled") ?? node).focus({ preventScroll: true });
-    }
+    (node.querySelector<HTMLElement>("button:enabled") ?? node).focus({ preventScroll: true });
   }, [menu]);
 
   useEffect(() => {
     if (!menu) return;
     const dismissOutside = (event: Event) => {
-      if (event.target instanceof Node && (popup.current?.contains(event.target)
-        || (event.type === "pointerdown" && menu.trigger?.getAttribute("aria-expanded") === "true" && menu.trigger.contains(event.target)))) return;
+      if (event.target instanceof Node && popup.current?.contains(event.target)) return;
       close(false);
     };
     const dismiss = () => close(false);
@@ -143,15 +134,7 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
     };
   }, [menu, close]);
 
-  const menuButton = menu?.onHorizontal ? menu.trigger : null;
-  useLayoutEffect(() => {
-    if (!menuButton) return;
-    menuButton.setAttribute("aria-expanded", "true");
-    return () => menuButton.setAttribute("aria-expanded", "false");
-  }, [menuButton]);
-  const dismiss = () => close(true);
-
-  const activate = async (action: MenuAction) => {
+  const activate = async (action: Action) => {
     if (action.keepOpen) {
       // Flip the shown state right away; the real state comes from `run`.
       setMenu((m) => m && {
@@ -170,9 +153,9 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
 
   return (
     <ContextMenu.Provider value={open}>
-      <DismissContextMenu.Provider value={dismiss}>{children}</DismissContextMenu.Provider>
+      {children}
       {menu && createPortal(
-        <div className="context-menu" role="menu" aria-label={menu.label} key={menu.label} ref={popup} tabIndex={-1}
+        <div className="context-menu" role="menu" aria-label={menu.label} ref={popup} tabIndex={-1}
           onContextMenu={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
             if (event.key === "Tab") { close(true); return; }
@@ -182,17 +165,12 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
               close(true);
               return;
             }
-            if (menu.onHorizontal && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-              event.preventDefault();
-              menu.onHorizontal(event.key === "ArrowLeft" ? -1 : 1);
-              return;
-            }
             if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
             event.preventDefault();
             const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled")];
             if (items.length === 0) return;
             const focused = items.indexOf(document.activeElement as HTMLButtonElement);
-            const next = event.key === "Home" ? 0 : event.key === "End" || (focused === -1 && event.key === "ArrowUp") ? items.length - 1
+            const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
               : (focused + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
             items[next].focus();
           }}
@@ -210,12 +188,11 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
             <div role="group" className="context-menu-group" key={index}>
               {group.map((action) => (
                 <button key={action.label} type="button" role={action.checked === undefined ? "menuitem" : "menuitemcheckbox"} tabIndex={-1}
-                  aria-checked={action.checked} aria-keyshortcuts={action.keyShortcut}
+                  aria-checked={action.checked}
                   className={[action.danger && "danger", action.checked !== undefined && "menu-check"].filter(Boolean).join(" ") || undefined}
                   disabled={action.disabled} onClick={() => void activate(action)}>
                   {action.checked !== undefined && <span className="menu-check-mark" aria-hidden>{action.checked ? "✓" : ""}</span>}
-                  <span>{action.label}</span>
-                  {action.shortcut && <kbd aria-hidden="true">{action.shortcut}</kbd>}
+                  {action.label}
                 </button>
               ))}
             </div>

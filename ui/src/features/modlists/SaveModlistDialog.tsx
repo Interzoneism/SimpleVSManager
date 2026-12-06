@@ -170,12 +170,12 @@ export function SaveModlistDialog({ existing, onSaved, onClose }: Props) {
         {clash && !warnings.length && <span className="warn-text small">Replaces the modlist with this name.</span>}
         <span className="header-spacer" />
         {warnings.length ? (
-          <button type="button" className="primary" onClick={onClose}>Close</button>
+          <button type="button" className="primary" onClick={onClose}><Icon name="close" />Close</button>
         ) : (
           <>
-            <button type="button" onClick={onClose} disabled={save.isPending}>Cancel</button>
+            <button type="button" onClick={onClose} disabled={save.isPending}><Icon name="close" />Cancel</button>
             <button type="button" className="primary" disabled={!name.trim() || save.isPending} onClick={() => submit(clash)}>
-              {clash ? "Replace" : "Save modlist"}
+              <Icon name="save" />{clash ? "Replace" : "Save modlist"}
             </button>
           </>
         )}

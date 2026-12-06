@@ -33,9 +33,9 @@ export function nerdGlyph(name: string | null | undefined) {
 }
 
 /** A modlist's chosen Nerd Font icon, or the default icon for its kind. */
-export function ModlistIcon({ icon, fallback }: { icon?: string | null; fallback?: IconName }) {
+export function ModlistIcon({ icon, fallback }: { icon?: string | null; fallback: IconName }) {
   const glyph = nerdGlyph(icon);
-  return glyph ? <span className="nerd-icon" aria-hidden="true">{glyph.glyph}</span> : fallback ? <Icon name={fallback} /> : null;
+  return glyph ? <span className="nerd-icon" aria-hidden="true">{glyph.glyph}</span> : <Icon name={fallback} />;
 }
 
 /** Searches labels and names (`sword` finds both Font Awesome and Material Design swords). */
@@ -109,8 +109,8 @@ export function IconPicker({ current, currentColor, fallback, busy = false, erro
               <button
                 type="button"
                 className={`icon-choice${icon === null ? " selected" : ""}`}
-                title="No custom icon"
-                aria-label="No custom icon"
+                title="Default icon"
+                aria-label="Default icon"
                 aria-pressed={icon === null}
                 onClick={() => setIcon(null)}
                 onDoubleClick={() => onPick(null, color)}
@@ -136,12 +136,13 @@ export function IconPicker({ current, currentColor, fallback, busy = false, erro
           ))}
         </ul>
         {shown.length === 0 && <p className="muted small">No icons match.</p>}
+        <p className="muted small">Icons from Symbols Nerd Font (Font Awesome Free and Material Design Icons).</p>
       </div>
       <div className="modal-actions">
         <span className="header-spacer" />
-        <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
+        <button type="button" onClick={onClose} disabled={busy}><Icon name="close" />Cancel</button>
         <button type="button" className="primary" disabled={busy} onClick={() => onPick(icon, color)}>
-          {busy ? "Saving…" : "Use this icon"}
+          <Icon name="check" />{busy ? "Saving…" : "Use this icon"}
         </button>
       </div>
     </Modal>

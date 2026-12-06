@@ -184,7 +184,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
     const thumb = thumbFor(entry);
     cardDrag.begin(event, entryFromBrowse(entry, thumb), (
       <>
-        <Logo url={thumb} className="drag-ghost-icon" />
+        <Logo url={thumb} name={entry.name} className="drag-ghost-icon" />
         <span>{entry.name}</span>
       </>
     ));
@@ -293,7 +293,6 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
           <button
             type="button"
             className="toolbar-end"
-            data-page-refresh
             disabled={refresh.isPending || offline}
             title={offline ? "Offline mode is on" : undefined}
             onClick={() => refresh.mutate()}
@@ -362,11 +361,18 @@ function SuggestBasisLine({ basis }: { basis: SuggestBasis }) {
   );
 }
 
-/** Remote logo with reserved space when the image is unavailable. */
-export function Logo({ url, className }: { url: string | null; className: string }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  if (!url || url === failedUrl) return <span className={className} aria-hidden="true" />;
-  return <img className={className} src={url} alt="" loading="lazy" draggable={false} onError={() => setFailedUrl(url)} />;
+/** Remote logo with a letter placeholder when it's missing or fails to load (offline). */
+export function Logo({ url, name, className }: { url: string | null; name: string; className: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  if (!url || failed) {
+    return (
+      <span className={`${className} placeholder`} aria-hidden>
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+    );
+  }
+  return <img className={className} src={url} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />;
 }
 
 /** Mod DB style card: the mod's picture on top, name, summary and counts below. */
@@ -395,7 +401,7 @@ function ModCard({ entry, thumbUrl, reports, selected, inList, draggable, onSele
       title={entry.summary ? `${entry.name}
 ${entry.summary}` : entry.name}
     >
-      <Thumbnail url={thumbUrl} />
+      <Thumbnail url={thumbUrl} name={entry.name} />
       {(entry.installed || entry.favourite || inList) && (
         <span className="db-card-badges">
           {entry.favourite && <span className="db-card-favourite" role="img" aria-label="Favourite">★</span>}
@@ -449,13 +455,18 @@ function CardVerdict({ reports }: { reports: CardReports }) {
 }
 
 /**
- * The card picture, fit to the card's width and hung from the top as on the Mod DB.
+ * The card picture, fit to the card's width and hung from the top as on the Mod DB. Falls back
+ * to the mod's initial.
  */
-function Thumbnail({ url }: { url: string | null }) {
+function Thumbnail({ url, name }: { url: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [url]);
   if (!url || failed) {
-    return <span className="db-card-thumb" aria-hidden="true" />;
+    return (
+      <span className="db-card-thumb placeholder" aria-hidden>
+        <span>{name.slice(0, 1).toUpperCase()}</span>
+      </span>
+    );
   }
   return (
     <span className="db-card-thumb">
