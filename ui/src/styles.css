@@ -496,6 +496,7 @@ button.library-stat[aria-pressed="true"] {
 .link-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0; }
 .badge { display: inline-block; padding: 0 6px; margin-left: 6px; border-radius: 8px; font-size: 11px; background: var(--palette-interactive-surface); color: var(--palette-text-primary); }
 .badge-button { padding: 1px 8px; font-size: 12px; border-radius: 10px; background: color-mix(in srgb, var(--palette-warning) 25%, transparent); }
+.badge-button.update-badge { background: color-mix(in srgb, var(--accent) 25%, transparent); }
 .tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
 .tag-list .badge { margin: 0; }
 

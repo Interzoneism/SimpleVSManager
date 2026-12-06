@@ -348,19 +348,6 @@ async installManagerUpdate() : Promise<Result<null, AppError>> {
 }
 },
 /**
- * The changelog to show on the first run after the manager was updated, once. `None` on any
- * other run, for a fresh install, in offline mode, or when GitHub can't be reached (then it
- * is tried again next run).
- */
-async managerWhatsNew() : Promise<Result<ManagerChangelog | null, AppError>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("manager_whats_new") };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
-/**
  * The running version's release notes (Help's "What's new").
  */
 async managerReleaseNotes() : Promise<Result<ManagerChangelog, AppError>> {
@@ -1439,17 +1426,13 @@ export type LookupMode =
  */
 "force"
 /**
- * What changed in the running manager version, newest release first.
+ * Release notes for a range of manager versions, newest first.
  */
 export type ManagerChangelog = { 
 /**
- * The running version.
+ * The newest version in the range (the running one, for Help's "What's new").
  */
-current: string; 
-/**
- * The version that ran before, when known.
- */
-previous: string | null; releases: ManagerReleaseNotes[] }
+current: string; releases: ManagerReleaseNotes[] }
 export type ManagerFolderMove = { folder: string; 
 /**
  * Some files of the old folder were in use and stayed behind (the copy is complete).
@@ -1469,9 +1452,10 @@ export type ManagerUpdate = { version: string;
  */
 pageUrl: string | null; 
 /**
- * Release notes (Markdown), if any.
+ * Release notes of every version after the running one up to this one, newest first, so
+ * the user can see what they are updating to before they do.
  */
-notes: string | null; 
+releases: ManagerReleaseNotes[]; 
 /**
  * True when "Update and restart" can do it in place; false = download it yourself.
  */
@@ -2018,11 +2002,7 @@ modShelves: ModShelf[];
  * lower-case path under ModConfig (`/` separated) -> mod id. An empty id means
  * "belongs to no mod".
  */
-configLinks: Partial<{ [key in string]: string }>; 
-/**
- * The manager version that last ran, so the first run of a newer one can show what changed.
- */
-lastRunVersion: string | null }
+configLinks: Partial<{ [key in string]: string }> }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.
