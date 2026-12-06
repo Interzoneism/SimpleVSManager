@@ -12,6 +12,7 @@ import { Servers } from "./features/servers/Servers";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
+import { InstallLinkDialogs } from "./features/installLinks/InstallLinkDialog";
 import { CurrentReleaseNotesDialog, ManagerChangelogDialog } from "./features/help/ManagerChangelog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
 import { ProfilesDialog } from "./features/profiles/ProfilesDialog";
@@ -314,6 +315,7 @@ export default function App() {
       )}
       {releaseNotes && <CurrentReleaseNotesDialog version={appInfo.data?.version} onClose={() => setReleaseNotes(false)} />}
       {launchProgress.progress && <LaunchDialog progress={launchProgress.progress} backupPercent={launchProgress.backupPercent} />}
+      {env.data && <InstallLinkDialogs enabled={dataReady} />}
       <Toaster />
     </div>
   );

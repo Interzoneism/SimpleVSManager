@@ -42,6 +42,7 @@ const env: DetectedEnvironment = {
     legacyM5Imported: true,
     customShortcutPath: null,
     legacyShortcutImported: true,
+    handleInstallLinks: true,
     modShelves: [],
     configLinks: {},
     lastRunVersion: null,

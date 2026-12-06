@@ -1,6 +1,6 @@
 // Query hooks around the generated bindings. Components use these, never `commands` directly,
 // so caching and error handling stay in one place.
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type CardReports,
@@ -9,6 +9,7 @@ import {
   type AppError,
   type BrowseQuery,
   type DetectedEnvironment,
+  type InstallLink,
   type ExportFormat,
   type LoadMode,
   type ModlistProgress,
@@ -904,3 +905,39 @@ export function useJoinServer() {
     },
   });
 }
+
+// --- 1-click install links (vintagestorymodinstall://) ------------------------------------------
+
+/** Install links from the Mod DB that arrived and haven't been answered yet, oldest first. */
+export function useInstallLinks() {
+  const [links, setLinks] = useState<InstallLink[]>([]);
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let cancelled = false;
+    const take = () =>
+      void commands.takeInstallLinks().then((more) => {
+        // Kept even after unmount: the backend already handed these over.
+        if (more.length) setLinks((l) => [...l, ...more]);
+      });
+    void events.installLinkReceived
+      .listen(take)
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      });
+    // A link that started the app arrived before this listener.
+    take();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+  const next = useCallback(() => setLinks((l) => l.slice(1)), []);
+  return { link: links[0] ?? null, next };
+}
+
+export function useInstallLinksConfigurable() {
+  return useQuery({ queryKey: ["installLinksConfigurable"], queryFn: () => commands.installLinksConfigurable(), staleTime: Infinity });
+}
+
+export const useSetInstallLinkHandler = () => useEnvironmentMutation<boolean>((on) => commands.setInstallLinkHandler(on));
