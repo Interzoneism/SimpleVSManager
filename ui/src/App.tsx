@@ -1,8 +1,11 @@
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
-  useInstallManagerUpdate } from "./api";
+  queryKeys, useInstallManagerUpdate, useOpenKnownFolder } from "./api";
 import { ModBrowser } from "./features/browser/ModBrowser";
+import { builder, useBuilder } from "./features/browser/builderStore";
+import { ROW_SIZES, useRowSizePreference, type RowSize } from "./features/mods/ModTable";
 import { SetupOverview } from "./features/setup/SetupOverview";
 import { InstalledMods } from "./features/mods/InstalledMods";
 import { Modlists } from "./features/modlists/Modlists";
@@ -18,7 +21,8 @@ import { ProfilesDialog } from "./features/profiles/ProfilesDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
 import { useLayoutPreference } from "./components/SplitWorkspace";
-import { useContextMenu } from "./components/ContextMenu";
+import { MenuBar } from "./components/MenuBar";
+import { useContextMenu, useDismissContextMenu, type MenuAction } from "./components/ContextMenu";
 
 // Memoized so a hidden page doesn't re-render whenever the app shell does (tab switches etc.).
 const InstalledModsPage = memo(InstalledMods);
@@ -43,6 +47,7 @@ const pages: Record<Tab, { title: string; icon: IconName }> = {
 const primaryTabs: Tab[] = ["mods", "browse", "configs"];
 const secondaryTabs: Tab[] = ["modlists", "worlds", "servers"];
 /** Installed mods is always shown; the rest can be hidden by right-clicking the sidebar. */
+const tabOrder: Tab[] = [...primaryTabs, ...secondaryTabs, "settings"];
 const hideableTabs: Tab[] = ["browse", "configs", ...secondaryTabs];
 
 function parseHidden(saved: string): ReadonlySet<Tab> {
@@ -80,16 +85,14 @@ export default function App() {
     // Hiding the open page goes back to Installed mods.
     if (next.has(value) && latest.current.tab === value) setTab("mods");
   };
+  const tabVisibilityActions = () => hideableTabs.map((t) => ({
+    label: "Show " + pages[t].title,
+    checked: !hidden.has(t),
+    keepOpen: true,
+    run: () => toggleHidden(t),
+  }));
   const sidebarMenu = (event: ReactMouseEvent<HTMLElement>) =>
-    openMenu(event, "Sidebar tabs", [
-      [...primaryTabs, ...secondaryTabs].map((t) => ({
-        label: pages[t].title,
-        checked: !hidden.has(t),
-        disabled: t === "mods",
-        keepOpen: true,
-        run: () => toggleHidden(t),
-      })),
-    ]);
+    openMenu(event, "Sidebar tabs", [tabVisibilityActions()]);
   const shownPrimary = primaryTabs.filter((t) => !hidden.has(t));
   const shownSecondary = secondaryTabs.filter((t) => !hidden.has(t));
   const managerUpdate = useManagerUpdate();
@@ -184,6 +187,94 @@ export default function App() {
   const shortcut = env.data?.settings.customShortcutPath;
   const canLaunch = !!shortcut || (!!env.data?.gameExecutable && dataReady);
 
+  const queryClient = useQueryClient();
+  const openFolder = useOpenKnownFolder();
+  useErrorToast(openFolder.error);
+  const dismissMenu = useDismissContextMenu();
+  const builderOpen = useBuilder().open;
+  const installedRows = useRowSizePreference("installed-row-size", "medium");
+  const modlistRows = useRowSizePreference("modlist-mods-row-size", "small");
+  const builderRows = useRowSizePreference("builder-row-size", "small");
+  const rowSize = tab === "mods" ? installedRows : tab === "modlists" ? modlistRows : tab === "browse" && builderOpen ? builderRows : null;
+  const isMac = env.data ? env.data.os === "macos" : navigator.platform.startsWith("Mac");
+  const shortcutFor = (key: string) => isMac ? "⌘" + key.replace("Shift+", "⇧") : "Ctrl+" + key;
+  const keyShortcut = (key: string) => (isMac ? "Meta+" : "Control+") + key;
+
+  function activeControl<T extends HTMLElement>(selector: string) {
+    return [...(main.current?.querySelectorAll<T>(selector) ?? [])].find((node) => node.getClientRects().length > 0);
+  }
+
+  function focusSearch() {
+    activeControl<HTMLInputElement>('input[type="search"]:enabled')?.focus();
+  }
+
+  function refreshPage() {
+    const button = activeControl<HTMLButtonElement>("[data-page-refresh]");
+    if (button && (!button.disabled || tab !== "mods" || !env.data?.settings.offlineMode)) {
+      button.click();
+      return;
+    }
+    const keys = {
+      mods: [queryKeys.mods],
+      browse: [queryKeys.browse],
+      modlists: [queryKeys.modlists, ["onlineModlists"]],
+      worlds: [queryKeys.worlds],
+      servers: [queryKeys.savedServers],
+      configs: [["modConfigs"], ["modConfig"]],
+      settings: [queryKeys.environment],
+    };
+    void Promise.all(keys[tab].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  }
+
+  const searchAction: MenuAction = {
+    label: "Find on this page", shortcut: shortcutFor("F"), keyShortcut: keyShortcut("F"),
+    disabled: tab === "settings" || !dataReady, run: focusSearch,
+  };
+  const refreshAction: MenuAction = { label: "Refresh this page", shortcut: "F5", keyShortcut: "F5", run: refreshPage };
+  const sidebarAction: MenuAction = {
+    label: sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar",
+    shortcut: shortcutFor("B"), keyShortcut: keyShortcut("B"),
+    run: () => setSidebarCollapsed(!sidebarCollapsed),
+  };
+  const helpAction: MenuAction = { label: "Help", shortcut: "F1", keyShortcut: "F1", run: () => setHelp(true) };
+  const launchAction: MenuAction = {
+    label: "Launch Vintage Story", shortcut: shortcutFor("Shift+L"), keyShortcut: keyShortcut("Shift+L"),
+    disabled: !canLaunch || launch.isPending, run: () => launch.mutate(),
+  };
+
+  function pageAction(value: Tab): MenuAction {
+    const number = String(tabOrder.indexOf(value) + 1);
+    return { label: pages[value].title, shortcut: shortcutFor(number), keyShortcut: keyShortcut(number), run: () => setTab(value) };
+  }
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+
+      const key = event.key.toLowerCase();
+      const modified = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      let action: MenuAction | undefined;
+      if (modified && event.shiftKey && key === "l") action = launchAction;
+      if (modified && !event.shiftKey) {
+        if (key === "f") action = searchAction;
+        if (key === "b") action = sidebarAction;
+        if (/^[1-7]$/.test(key)) action = pageAction(tabOrder[Number(key) - 1]);
+      }
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        if (key === "f5") action = refreshAction;
+        if (key === "f1") action = helpAction;
+      }
+      if (!action) return;
+      event.preventDefault();
+      if (locked || action.disabled || (event.repeat && action !== searchAction)) return;
+      if ([...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some((node) => node.getClientRects().length > 0)) return;
+      dismissMenu();
+      void action.run();
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  });
+
   return (
     <div className={`app${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
       <aside className="sidebar" inert={locked} onContextMenu={sidebarMenu} title="Right-click to choose which tabs are shown">
@@ -218,6 +309,22 @@ export default function App() {
           >
             <Icon name="sidebar" />
           </button>
+          <MenuBar menus={[
+            { label: "File", groups: [[launchAction, { label: "Manage profiles…", disabled: !env.data, run: () => setProfilesOpen(true) }, pageAction("settings")]] },
+            { label: "Mods", groups: [[pageAction("mods"), pageAction("browse")], [searchAction, refreshAction]] },
+            { label: "Modlists", groups: [[pageAction("modlists"), {
+              label: "Open modlist builder", disabled: !dataReady, run: () => { setTab("browse"); builder.setOpen(true); },
+            }, {
+              label: "Open modlists folder", disabled: !dataReady, run: () => openFolder.mutate("modlists"),
+            }]] },
+            { label: "View", groups: [[sidebarAction], rowSize ? (Object.keys(ROW_SIZES) as RowSize[]).map((size) => ({
+              label: ROW_SIZES[size].label + " rows",
+              checked: rowSize[0] === size,
+              run: () => rowSize[1](size),
+            })) : [], tabVisibilityActions()] },
+            { label: "Tools", groups: [[pageAction("configs"), pageAction("worlds"), pageAction("servers")]] },
+            { label: "Help", groups: [[helpAction, { label: "What’s new", run: () => setReleaseNotes(true) }]] },
+          ]} />
           <div className="header-spacer" />
           {update && !installUpdate.isPending && (
             <button type="button" className="badge-button update-badge" title={`Simple VS Manager ${update.version} is available`} onClick={() => setUpdateDialog(true)}>
