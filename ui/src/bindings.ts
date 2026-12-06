@@ -65,6 +65,17 @@ async setCloseAfterLaunch(enabled: boolean) : Promise<Result<DetectedEnvironment
 }
 },
 /**
+ * Saves the Installed mods shelves (the whole list, in display order).
+ */
+async setModShelves(shelves: ModShelf[]) : Promise<Result<DetectedEnvironment, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_mod_shelves", { shelves }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Opens one of the detected folders in the system file manager.
  */
 async openKnownFolder(folder: KnownFolder) : Promise<Result<null, AppError>> {
@@ -1467,6 +1478,12 @@ export type ModList = { mods: InstalledMod[]; searchPaths: string[]; dataDir: st
  * False when clientsettings.json is missing (the game hasn't been started yet).
  */
 clientSettingsFound: boolean }
+/**
+ * A named, collapsible shelf of installed mods in the Installed mods list. Mods are stored by
+ * lower-case mod id, so a shelf keeps its mods across updates and reinstalls. A mod is on at
+ * most one shelf.
+ */
+export type ModShelf = { id: string; name: string; collapsed: boolean; modIds: string[] }
 export type ModSourceKind = "folder" | "zip" | 
 /**
  * Loose `.cs` file: can't be managed without a modinfo.json.
@@ -1841,7 +1858,11 @@ customShortcutPath: string | null;
 /**
  * Set once the 2.x custom shortcut was copied over.
  */
-legacyShortcutImported: boolean }
+legacyShortcutImported: boolean; 
+/**
+ * Shelves the user sorted installed mods into, in display order.
+ */
+modShelves: ModShelf[] }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.

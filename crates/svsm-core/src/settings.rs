@@ -77,6 +77,8 @@ pub struct Settings {
     pub custom_shortcut_path: Option<String>,
     /// Set once the 2.x custom shortcut was copied over.
     pub legacy_shortcut_imported: bool,
+    /// Shelves the user sorted installed mods into, in display order.
+    pub mod_shelves: Vec<ModShelf>,
     /// Fields this version doesn't know, written by a newer version. Kept and written back on
     /// save, so going back to an older version never wipes a newer version's settings.
     #[serde(flatten)]
@@ -95,6 +97,48 @@ pub struct Profile {
     pub data_directory: Option<String>,
     pub target_game_version: Option<String>,
     pub custom_shortcut_path: Option<String>,
+}
+
+/// A named, collapsible shelf of installed mods in the Installed mods list. Mods are stored by
+/// lower-case mod id, so a shelf keeps its mods across updates and reinstalls. A mod is on at
+/// most one shelf.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase", default)]
+pub struct ModShelf {
+    pub id: String,
+    pub name: String,
+    pub collapsed: bool,
+    pub mod_ids: Vec<String>,
+}
+
+impl ModShelf {
+    /// Cleans shelves coming from the UI: trims names, drops blank ids, lower-cases mod ids and
+    /// keeps each mod (and shelf id) only on its first shelf.
+    pub fn normalize(shelves: Vec<ModShelf>) -> Vec<ModShelf> {
+        let mut seen_mods = std::collections::HashSet::new();
+        let mut seen_ids = std::collections::HashSet::new();
+        shelves
+            .into_iter()
+            .filter_map(|mut shelf| {
+                shelf.id = shelf.id.trim().to_string();
+                if shelf.id.is_empty() || !seen_ids.insert(shelf.id.clone()) {
+                    return None;
+                }
+                shelf.name = shelf.name.trim().to_string();
+                if shelf.name.is_empty() {
+                    shelf.name = "Shelf".into();
+                }
+                shelf.mod_ids = shelf
+                    .mod_ids
+                    .iter()
+                    .map(|id| id.trim().to_ascii_lowercase())
+                    .filter(|id| !id.is_empty() && seen_mods.insert(id.clone()))
+                    .collect();
+                Some(shelf)
+            })
+            .collect()
+    }
 }
 
 /// Sentinel for [`Settings::target_game_version`]: offer the newest release regardless of game version.
@@ -133,6 +177,7 @@ impl Default for Settings {
             legacy_m5_imported: false,
             custom_shortcut_path: None,
             legacy_shortcut_imported: false,
+            mod_shelves: Vec::new(),
             unknown_fields: serde_json::Map::new(),
         }
     }
@@ -462,5 +507,35 @@ mod profile_tests {
         assert_eq!(s.data_directory.as_deref(), Some("B"));
         s.delete_profile("Default").unwrap();
         assert_eq!(s.profile_names(), ["Heavy"]);
+    }
+}
+
+#[cfg(test)]
+mod shelf_tests {
+    use super::*;
+
+    fn shelf(id: &str, name: &str, mods: &[&str]) -> ModShelf {
+        ModShelf { id: id.into(), name: name.into(), collapsed: false, mod_ids: mods.iter().map(|m| m.to_string()).collect() }
+    }
+
+    #[test]
+    fn normalize_keeps_each_mod_on_one_shelf() {
+        let out = ModShelf::normalize(vec![
+            shelf("a", " Animals ", &["FotsaCore", "fowl", ""]),
+            shelf("b", "", &["fotsacore", "jsonpatch"]),
+            shelf("a", "Duplicate id", &["x"]),
+            shelf(" ", "Blank id", &["y"]),
+        ]);
+        assert_eq!(out, vec![shelf("a", "Animals", &["fotsacore", "fowl"]), shelf("b", "Shelf", &["jsonpatch"])]);
+    }
+
+    #[test]
+    fn shelves_round_trip_and_default_empty() {
+        let t = tempfile::tempdir().unwrap();
+        let s = Settings { mod_shelves: vec![shelf("a", "Utilities", &["attributerenderinglibrary"])], ..Default::default() };
+        s.save(t.path()).unwrap();
+        assert_eq!(Settings::load(t.path()).unwrap().mod_shelves, s.mod_shelves);
+        let old: Settings = serde_json::from_str("{\"theme\":\"dark\"}").unwrap();
+        assert!(old.mod_shelves.is_empty());
     }
 }
