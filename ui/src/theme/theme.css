@@ -29,6 +29,14 @@
   --border: var(--palette-bevel-shadow);
   --accent: var(--palette-accent-primary);
   --selection: var(--palette-interactive-surface);
+  --logo-brown: #b7754c;
+  --secondary-accent: color-mix(in srgb, var(--logo-brown) 60%, var(--palette-text-primary));
+  --warm-divider: color-mix(in srgb, var(--logo-brown) 25%, var(--border));
+  --header-surface: color-mix(in srgb, var(--logo-brown) 8%, var(--surface));
+  --menu-surface: color-mix(in srgb, var(--logo-brown) 5%, var(--surface));
+  --bevel-light: color-mix(in srgb, var(--palette-bevel-highlight) 62%, transparent);
+  --bevel-dark: color-mix(in srgb, var(--palette-bevel-shadow) 70%, transparent);
+  --material-bevel: inset 0 1px var(--bevel-light), inset 0 -1px var(--bevel-dark);
   --radius: 4px;
   --workspace-padding: clamp(16px, 2.1vw, 32px);
 
