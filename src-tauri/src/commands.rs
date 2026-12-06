@@ -83,6 +83,14 @@ pub async fn set_close_after_launch(state: State<'_, AppState>, enabled: bool) -
     state.update_settings(|s| s.close_after_launch = enabled)
 }
 
+/// Saves the Installed mods shelves (the whole list, in display order).
+#[tauri::command]
+#[specta::specta]
+pub async fn set_mod_shelves(state: State<'_, AppState>, shelves: Vec<svsm_core::settings::ModShelf>) -> AppResult<DetectedEnvironment> {
+    let shelves = svsm_core::settings::ModShelf::normalize(shelves);
+    state.update_settings(|s| s.mod_shelves = shelves)
+}
+
 /// Which known folder to open. The frontend never passes raw paths to open.
 #[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
