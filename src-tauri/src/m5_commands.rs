@@ -147,7 +147,46 @@ pub async fn list_mod_configs(state: State<'_, AppState>) -> AppResult<Vec<Confi
         }
     }
     let mods = state.mods.read_safe().mods.clone();
-    Ok(configs::candidates(&data, &mods, &configs::legacy_config_paths(&state.manager_dir())))
+    let links = state.environment().settings.config_links;
+    Ok(configs::candidates(&data, &mods, &configs::legacy_config_paths(&state.manager_dir()), &links))
+}
+
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+#[serde(tag = "action")]
+pub enum ConfigLinkChange {
+    /// Link the file to this mod.
+    Mod {
+        #[serde(rename = "modId")]
+        mod_id: String,
+    },
+    /// The file belongs to no mod.
+    NoMod,
+    /// Forget the link and match the file automatically again.
+    Automatic,
+}
+
+/// Links a config file to a mod by hand (or to none), or goes back to the automatic match.
+/// Returns the config list with the change applied.
+#[tauri::command]
+#[specta::specta]
+pub async fn link_mod_config(state: State<'_, AppState>, relative_path: String, change: ConfigLinkChange) -> AppResult<Vec<ConfigCandidate>> {
+    let key = configs::link_key(&relative_path);
+    if key.is_empty() {
+        return Err(AppError::msg("No config file given."));
+    }
+    state.update_settings(|s| match change {
+        ConfigLinkChange::Mod { mod_id } if !mod_id.trim().is_empty() => {
+            s.config_links.insert(key, mod_id.trim().to_string());
+        }
+        ConfigLinkChange::Mod { .. } | ConfigLinkChange::NoMod => {
+            s.config_links.insert(key, String::new());
+        }
+        ConfigLinkChange::Automatic => {
+            s.config_links.remove(&key);
+        }
+    })?;
+    list_mod_configs(state).await
 }
 
 #[derive(Debug, Serialize, specta::Type)]

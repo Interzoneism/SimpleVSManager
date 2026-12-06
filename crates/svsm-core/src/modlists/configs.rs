@@ -1,6 +1,6 @@
 //! Mod config files (`VintagestoryData/ModConfig`) carried inside modlists.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
@@ -23,6 +23,14 @@ pub struct ConfigCandidate {
     pub mod_id: Option<String>,
     pub mod_name: Option<String>,
     pub size_bytes: f64,
+    /// The user linked this file by hand (to `mod_id`, or to no mod when that is `None`).
+    pub linked: bool,
+}
+
+/// Key for [`crate::settings::Settings::config_links`]: the path under ModConfig, lower-case,
+/// `/` separated, without leading or doubled slashes.
+pub fn link_key(relative_path: &str) -> String {
+    relative_path.replace('\\', "/").split('/').filter(|p| !p.is_empty() && *p != ".").collect::<Vec<_>>().join("/").to_lowercase()
 }
 
 /// A safe path under ModConfig: no `..`, no absolute parts, `/` separated. `None` if unusable.
@@ -170,8 +178,14 @@ fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// Config files under `<data>/ModConfig` (json/yaml, three levels deep), matched to mods.
-/// `known` maps lower-case mod ids to file paths the user (or 2.x) linked explicitly.
-pub fn candidates(data_dir: &Path, installed: &[InstalledMod], known: &[(String, PathBuf)]) -> Vec<ConfigCandidate> {
+/// `links` are the user's own links ([`link_key`] -> mod id, empty = no mod) and win over
+/// everything. `known` maps lower-case mod ids to file paths 2.x linked explicitly.
+pub fn candidates(
+    data_dir: &Path,
+    installed: &[InstalledMod],
+    known: &[(String, PathBuf)],
+    links: &BTreeMap<String, String>,
+) -> Vec<ConfigCandidate> {
     let root = data_dir.join(MOD_CONFIG_DIR);
     let mut out = Vec::new();
     let mut stack = vec![(root.clone(), 0)];
@@ -191,6 +205,19 @@ pub fn candidates(data_dir: &Path, installed: &[InstalledMod], known: &[(String,
             }
             let Ok(rel) = p.strip_prefix(&root) else { continue };
             let rel = rel_string(rel);
+            let size_bytes = e.metadata().map(|m| m.len() as f64).unwrap_or(0.0);
+            if let Some(id) = links.get(&link_key(&rel)).map(|s| s.trim()) {
+                let m = installed.iter().find(|m| !id.is_empty() && m.mod_id.eq_ignore_ascii_case(id));
+                out.push(ConfigCandidate {
+                    relative_path: rel,
+                    // A mod that isn't installed (any more) keeps its link; it just has no name.
+                    mod_id: m.map(|m| m.mod_id.clone()).or_else(|| (!id.is_empty()).then(|| id.to_string())),
+                    mod_name: m.map(|m| m.name.clone()),
+                    size_bytes,
+                    linked: true,
+                });
+                continue;
+            }
             let linked = known
                 .iter()
                 .find(|(_, path)| same_path(path, &p))
@@ -200,7 +227,8 @@ pub fn candidates(data_dir: &Path, installed: &[InstalledMod], known: &[(String,
                 relative_path: rel,
                 mod_id: m.map(|m| m.mod_id.clone()),
                 mod_name: m.map(|m| m.name.clone()),
-                size_bytes: e.metadata().map(|m| m.len() as f64).unwrap_or(0.0),
+                size_bytes,
+                linked: false,
             });
         }
     }
@@ -303,7 +331,7 @@ mod tests {
         let b = crate::modlists::apply::tests_support::installed("handytweaks", "Handy Tweaks");
         let c = crate::modlists::apply::tests_support::installed("rustboundmagic", "Rustbound Magic");
         let mods = [a, b, c];
-        let found = candidates(t.path(), &mods, &[]);
+        let found = candidates(t.path(), &mods, &[], &BTreeMap::new());
         let pairs: Vec<_> = found.iter().map(|c| (c.relative_path.as_str(), c.mod_id.as_deref())).collect();
         assert_eq!(
             pairs,
@@ -345,6 +373,34 @@ mod tests {
     }
 
     #[test]
+    fn user_links_win_over_guesses() {
+        let t = tempfile::tempdir().unwrap();
+        let dir = t.path().join(MOD_CONFIG_DIR);
+        std::fs::create_dir_all(dir.join("Sub")).unwrap();
+        std::fs::write(dir.join("carryon.json"), "{}").unwrap();
+        std::fs::write(dir.join("Sub/weird.json"), "{}").unwrap();
+        std::fs::write(dir.join("gone.json"), "{}").unwrap();
+        let i = crate::modlists::apply::tests_support::installed;
+        let mods = [i("carryon", "Carry On"), i("realmod", "Real Mod")];
+        let links = BTreeMap::from([
+            (link_key("carryon.json"), String::new()),
+            (link_key("sub\\WEIRD.json"), "RealMod".to_string()),
+            (link_key("gone.json"), "uninstalled".to_string()),
+        ]);
+        let found = candidates(t.path(), &mods, &[("carryon".into(), dir.join("carryon.json"))], &links);
+        let rows: Vec<_> = found.iter().map(|c| (c.relative_path.as_str(), c.mod_id.as_deref(), c.mod_name.as_deref(), c.linked)).collect();
+        assert_eq!(
+            rows,
+            [
+                ("carryon.json", None, None, true),
+                ("gone.json", Some("uninstalled"), None, true),
+                ("Sub/weird.json", Some("realmod"), Some("Real Mod"), true),
+            ]
+        );
+        assert_eq!(link_key("/Sub//./Weird.json"), "sub/weird.json");
+    }
+
+    #[test]
     fn links_2x_paths_whatever_the_slashes() {
         let t = tempfile::tempdir().unwrap();
         let dir = t.path().join(MOD_CONFIG_DIR);
@@ -353,7 +409,7 @@ mod tests {
         let mods = [crate::modlists::apply::tests_support::installed("realmod", "Real Mod")];
         // 2.x wrote Windows paths: backslashes, any letter case.
         let legacy = PathBuf::from(format!("{}\\ODD-NAME.json", dir.to_string_lossy().replace('/', "\\")));
-        let found = candidates(t.path(), &mods, &[("realmod".into(), legacy)]);
+        let found = candidates(t.path(), &mods, &[("realmod".into(), legacy)], &BTreeMap::new());
         assert_eq!(found[0].mod_id.as_deref(), Some("realmod"));
     }
 }

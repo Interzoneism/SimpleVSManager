@@ -347,6 +347,30 @@ async installManagerUpdate() : Promise<Result<null, AppError>> {
 }
 },
 /**
+ * The changelog to show on the first run after the manager was updated, once. `None` on any
+ * other run, for a fresh install, in offline mode, or when GitHub can't be reached (then it
+ * is tried again next run).
+ */
+async managerWhatsNew() : Promise<Result<ManagerChangelog | null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("manager_whats_new") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * The running version's release notes (Help's "What's new").
+ */
+async managerReleaseNotes() : Promise<Result<ManagerChangelog, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("manager_release_notes") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Opens an http(s) link (Mod DB pages, links inside descriptions) in the default browser.
  */
 async openUrl(url: string) : Promise<Result<null, AppError>> {
@@ -714,6 +738,18 @@ async deleteDataBackup(id: string) : Promise<Result<null, AppError>> {
 async listModConfigs() : Promise<Result<ConfigCandidate[], AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("list_mod_configs") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Links a config file to a mod by hand (or to none), or goes back to the automatic match.
+ * Returns the config list with the change applied.
+ */
+async linkModConfig(relativePath: string, change: ConfigLinkChange) : Promise<Result<ConfigCandidate[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_mod_config", { relativePath, change }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1101,7 +1137,11 @@ relativePath: string;
 /**
  * Installed mod it most likely belongs to.
  */
-modId: string | null; modName: string | null; sizeBytes: number }
+modId: string | null; modName: string | null; sizeBytes: number; 
+/**
+ * The user linked this file by hand (to `mod_id`, or to no mod when that is `None`).
+ */
+linked: boolean }
 export type ConfigChoice = { relativePath: string; modId: string | null }
 export type ConfigDocument = { relativePath: string; format: ConfigFormat; text: string; 
 /**
@@ -1114,6 +1154,19 @@ export type ConfigFile = { document: ConfigDocument;
  */
 previous: string | null }
 export type ConfigFormat = "json" | "yaml"
+export type ConfigLinkChange = 
+/**
+ * Link the file to this mod.
+ */
+{ action: "mod"; modId: string } | 
+/**
+ * The file belongs to no mod.
+ */
+{ action: "noMod" } | 
+/**
+ * Forget the link and match the file automatically again.
+ */
+{ action: "automatic" }
 export type ConflictChoice = { reference: string; modlistName: string; version: string | null; hasConfig: boolean }
 export type DataBackupList = { backups: BackupSummary[]; location: string; 
 /**
@@ -1333,11 +1386,31 @@ export type LookupMode =
  * Ask the Mod DB for everything.
  */
 "force"
+/**
+ * What changed in the running manager version, newest release first.
+ */
+export type ManagerChangelog = { 
+/**
+ * The running version.
+ */
+current: string; 
+/**
+ * The version that ran before, when known.
+ */
+previous: string | null; releases: ManagerReleaseNotes[] }
 export type ManagerFolderMove = { folder: string; 
 /**
  * Some files of the old folder were in use and stayed behind (the copy is complete).
  */
 oldFolderLeft: boolean }
+/**
+ * One manager release's notes.
+ */
+export type ManagerReleaseNotes = { version: string; 
+/**
+ * Release notes (Markdown) as written on GitHub, if any.
+ */
+notes: string | null; pageUrl: string | null }
 export type ManagerUpdate = { version: string; 
 /**
  * The release page, for notes and manual downloads.
@@ -1862,7 +1935,17 @@ legacyShortcutImported: boolean;
 /**
  * Shelves the user sorted installed mods into, in display order.
  */
-modShelves: ModShelf[] }
+modShelves: ModShelf[]; 
+/**
+ * Config files the user linked to a mod by hand, overriding the automatic match:
+ * lower-case path under ModConfig (`/` separated) -> mod id. An empty id means
+ * "belongs to no mod".
+ */
+configLinks: Partial<{ [key in string]: string }>; 
+/**
+ * The manager version that last ran, so the first run of a newer one can show what changed.
+ */
+lastRunVersion: string | null }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.

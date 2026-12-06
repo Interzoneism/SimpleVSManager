@@ -79,6 +79,12 @@ pub struct Settings {
     pub legacy_shortcut_imported: bool,
     /// Shelves the user sorted installed mods into, in display order.
     pub mod_shelves: Vec<ModShelf>,
+    /// Config files the user linked to a mod by hand, overriding the automatic match:
+    /// lower-case path under ModConfig (`/` separated) -> mod id. An empty id means
+    /// "belongs to no mod".
+    pub config_links: BTreeMap<String, String>,
+    /// The manager version that last ran, so the first run of a newer one can show what changed.
+    pub last_run_version: Option<String>,
     /// Fields this version doesn't know, written by a newer version. Kept and written back on
     /// save, so going back to an older version never wipes a newer version's settings.
     #[serde(flatten)]
@@ -178,6 +184,8 @@ impl Default for Settings {
             custom_shortcut_path: None,
             legacy_shortcut_imported: false,
             mod_shelves: Vec::new(),
+            config_links: BTreeMap::new(),
+            last_run_version: None,
             unknown_fields: serde_json::Map::new(),
         }
     }

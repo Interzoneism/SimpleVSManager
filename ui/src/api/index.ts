@@ -26,6 +26,7 @@ import {
   type BackupProgress,
   type MorePreferences,
   type ProfileChange,
+  type ConfigLinkChange,
   type DetailsEdit,
   type ReportRequest,
   type Result,
@@ -477,6 +478,29 @@ export function useManagerUpdate() {
   return useQuery({ queryKey: queryKeys.managerUpdate, queryFn: () => unwrap(commands.managerUpdate()) });
 }
 
+/** The changelog to show once on the first run after the manager updated itself (or null). */
+export function useManagerWhatsNew() {
+  return useQuery({
+    queryKey: ["managerWhatsNew"],
+    queryFn: () => unwrap(commands.managerWhatsNew()),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** The running version's release notes, fetched when `enabled`. */
+export function useManagerReleaseNotes(enabled: boolean) {
+  return useQuery({
+    queryKey: ["managerReleaseNotes"],
+    queryFn: () => unwrap(commands.managerReleaseNotes()),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 /** Downloads the new version, checks its signature and restarts into it. */
 export function useInstallManagerUpdate() {
   return useMutation({ mutationFn: () => unwrap(commands.installManagerUpdate()) });
@@ -756,6 +780,19 @@ export function useModConfigs(enabled = true) {
     enabled,
     staleTime: 0,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Links a config file to a mod by hand, to no mod, or back to the automatic match. */
+export function useLinkModConfig() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { relativePath: string; change: ConfigLinkChange }) => unwrap(commands.linkModConfig(a.relativePath, a.change)),
+    onSuccess: (list) => {
+      client.setQueriesData({ queryKey: ["modConfigs"] }, list);
+      // Saving a modlist offers config files by their mod.
+      void client.invalidateQueries({ queryKey: queryKeys.saveDefaults });
+    },
   });
 }
 
