@@ -77,6 +77,8 @@ pub struct Settings {
     pub custom_shortcut_path: Option<String>,
     /// Set once the 2.x custom shortcut was copied over.
     pub legacy_shortcut_imported: bool,
+    /// The manager version that last ran, so the first run of a newer one can show what changed.
+    pub last_run_version: Option<String>,
     /// Fields this version doesn't know, written by a newer version. Kept and written back on
     /// save, so going back to an older version never wipes a newer version's settings.
     #[serde(flatten)]
@@ -133,6 +135,7 @@ impl Default for Settings {
             legacy_m5_imported: false,
             custom_shortcut_path: None,
             legacy_shortcut_imported: false,
+            last_run_version: None,
             unknown_fields: serde_json::Map::new(),
         }
     }

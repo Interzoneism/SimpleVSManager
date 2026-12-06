@@ -453,6 +453,29 @@ export function useManagerUpdate() {
   return useQuery({ queryKey: queryKeys.managerUpdate, queryFn: () => unwrap(commands.managerUpdate()) });
 }
 
+/** The changelog to show once on the first run after the manager updated itself (or null). */
+export function useManagerWhatsNew() {
+  return useQuery({
+    queryKey: ["managerWhatsNew"],
+    queryFn: () => unwrap(commands.managerWhatsNew()),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** The running version's release notes, fetched when `enabled`. */
+export function useManagerReleaseNotes(enabled: boolean) {
+  return useQuery({
+    queryKey: ["managerReleaseNotes"],
+    queryFn: () => unwrap(commands.managerReleaseNotes()),
+    enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 /** Downloads the new version, checks its signature and restarts into it. */
 export function useInstallManagerUpdate() {
   return useMutation({ mutationFn: () => unwrap(commands.installManagerUpdate()) });

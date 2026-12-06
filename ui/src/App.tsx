@@ -1,7 +1,7 @@
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
-  useInstallManagerUpdate, useOpenUrl } from "./api";
+  useInstallManagerUpdate, useManagerWhatsNew, useOpenUrl } from "./api";
 import { BuilderToggle } from "./features/browser/ModlistBuilder";
 import { ModBrowser } from "./features/browser/ModBrowser";
 import { SetupOverview } from "./features/setup/SetupOverview";
@@ -12,6 +12,7 @@ import { Servers } from "./features/servers/Servers";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
+import { CurrentReleaseNotesDialog, ManagerChangelogDialog } from "./features/help/ManagerChangelog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
@@ -97,6 +98,10 @@ export default function App() {
   // A new object each time, so asking for the same mod again still selects its file.
   const [configMod, setConfigMod] = useState<{ modId: string } | null>(null);
   const [help, setHelp] = useState(false);
+  // The manager's changelog: once after it updated itself, or from Help's "What's new".
+  const whatsNew = useManagerWhatsNew();
+  const [whatsNewClosed, setWhatsNewClosed] = useState(false);
+  const [releaseNotes, setReleaseNotes] = useState(false);
   const editConfig = useCallback((modId: string) => {
     setConfigMod({ modId });
     setTab("configs");
@@ -297,7 +302,14 @@ export default function App() {
           )}
         </main>
       </div>
-      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {help && <HelpDialog onClose={() => setHelp(false)} onWhatsNew={() => {
+        setHelp(false);
+        setReleaseNotes(true);
+      }} />}
+      {whatsNew.data && !whatsNewClosed && !locked && (
+        <ManagerChangelogDialog log={whatsNew.data} onClose={() => setWhatsNewClosed(true)} />
+      )}
+      {releaseNotes && <CurrentReleaseNotesDialog version={appInfo.data?.version} onClose={() => setReleaseNotes(false)} />}
       {launchProgress.progress && <LaunchDialog progress={launchProgress.progress} backupPercent={launchProgress.backupPercent} />}
       <Toaster />
     </div>
