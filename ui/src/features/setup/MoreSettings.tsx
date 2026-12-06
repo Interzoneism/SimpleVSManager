@@ -6,7 +6,6 @@ import { ask, open } from "@tauri-apps/plugin-dialog";
 import type { BackupProgress, DetectedEnvironment } from "../../bindings";
 import {
   useBackupProgress,
-  useChangeProfile,
   useCreateDataBackup,
   useDataBackups,
   useDeleteDataBackup,
@@ -14,64 +13,27 @@ import {
   useOpenKnownFolder,
   useRestoreDataBackup,
 } from "../../api";
+import { ProfilesDialog, profileNames } from "../profiles/ProfilesDialog";
 import { formatBytes } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 import { toast, useErrorToast } from "../../components/Toast";
 
-/** Game profiles: separate game/data folders, switched in one click. */
+/** Game profiles: separate game/data folders. Managed in the same dialog as the header button. */
 export function ProfileSettings({ env }: { env: DetectedEnvironment }) {
-  const change = useChangeProfile();
-  useErrorToast(change.error);
-  const s = env.settings;
-  const names = [s.activeProfile, ...s.profiles.map((p) => p.name).filter((n) => n !== s.activeProfile)];
-  const [newName, setNewName] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
-
+  const [open, setOpen] = useState(false);
+  const count = profileNames(env).length;
   return (
     <section className="settings-section" aria-labelledby="profiles-heading">
       <h2 id="profiles-heading">Game profiles</h2>
       <p className="muted small">Each profile has its own game folder, data folder and game version.</p>
       <div className="setting-row">
-        <label htmlFor="profile">Profile</label>
-        <select id="profile" value={s.activeProfile} disabled={change.isPending} onChange={(e) => change.mutate({ action: "switch", name: e.target.value })}>
-          {names.map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-        {renaming === null ? (
-          <button type="button" onClick={() => setRenaming(s.activeProfile)}><Icon name="edit" />Rename</button>
-        ) : (
-          <>
-            <input type="text" aria-label="New name" value={renaming} onChange={(e) => setRenaming(e.target.value)} />
-            <button type="button" className="primary" onClick={() => change.mutate({ action: "rename", from: s.activeProfile, to: renaming }, { onSuccess: () => setRenaming(null) })}>
-              <Icon name="save" />Save
-            </button>
-            <button type="button" onClick={() => setRenaming(null)}><Icon name="close" />Cancel</button>
-          </>
-        )}
+        <span>
+          Active: <strong>{env.settings.activeProfile}</strong>
+          {count > 1 && <span className="muted"> ({count} profiles)</span>}
+        </span>
+        <button type="button" onClick={() => setOpen(true)}><Icon name="swap" />Switch or manage profiles…</button>
       </div>
-      <div className="setting-row">
-        <input type="text" placeholder="New profile name" aria-label="New profile name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-        <button
-          type="button"
-          disabled={!newName.trim() || change.isPending}
-          onClick={() => change.mutate({ action: "switch", name: newName }, { onSuccess: () => setNewName("") })}
-        >
-          <Icon name="plus" />Add profile
-        </button>
-        {names.length > 1 && (
-          <select
-            aria-label="Delete a profile"
-            value=""
-            onChange={async (e) => {
-              const name = e.target.value;
-              if (name && (await ask(`Delete the profile "${name}"? Its folders are kept.`, { title: "Delete profile", kind: "warning" })))
-                change.mutate({ action: "delete", name });
-            }}
-          >
-            <option value="">Delete a profile…</option>
-            {names.filter((n) => n !== s.activeProfile).map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        )}
-      </div>
+      {open && <ProfilesDialog env={env} onClose={() => setOpen(false)} />}
     </section>
   );
 }

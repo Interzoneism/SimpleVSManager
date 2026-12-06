@@ -14,6 +14,7 @@ import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
 import { CurrentReleaseNotesDialog, ManagerChangelogDialog } from "./features/help/ManagerChangelog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
+import { ProfilesDialog } from "./features/profiles/ProfilesDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
 import { useLayoutPreference } from "./components/SplitWorkspace";
@@ -98,6 +99,7 @@ export default function App() {
   // A new object each time, so asking for the same mod again still selects its file.
   const [configMod, setConfigMod] = useState<{ modId: string } | null>(null);
   const [help, setHelp] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
   // The manager's changelog: once after it updated itself, or from Help's "What's new".
   const whatsNew = useManagerWhatsNew();
   const [whatsNewClosed, setWhatsNewClosed] = useState(false);
@@ -231,8 +233,8 @@ export default function App() {
               {appInfo.data && <span className="manager-version">Simple VS Manager {appInfo.data.version}</span>}
             </div>
           )}
-          {!!env.data?.settings.profiles.length && (
-            <button type="button" className="profile-button" title="Game profile" onClick={() => setTab("settings")}>
+          {env.data && (
+            <button type="button" className="profile-button" title="Switch or manage game profiles" aria-haspopup="dialog" onClick={() => setProfilesOpen(true)}>
               <span className="profile-dot" aria-hidden="true" />
               <span>{env.data.settings.activeProfile}</span>
             </button>
@@ -302,6 +304,7 @@ export default function App() {
           )}
         </main>
       </div>
+      {profilesOpen && env.data && <ProfilesDialog env={env.data} onClose={() => setProfilesOpen(false)} />}
       {help && <HelpDialog onClose={() => setHelp(false)} onWhatsNew={() => {
         setHelp(false);
         setReleaseNotes(true);

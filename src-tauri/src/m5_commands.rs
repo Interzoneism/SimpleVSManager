@@ -228,11 +228,17 @@ pub async fn save_mod_config(state: State<'_, AppState>, relative_path: String, 
 #[serde(tag = "action")]
 pub enum ProfileChange {
     Switch { name: String },
+    /// A new profile, switched to; `copy_from` duplicates that profile's folders.
+    Create {
+        name: String,
+        #[serde(rename = "copyFrom")]
+        copy_from: Option<String>,
+    },
     Rename { from: String, to: String },
     Delete { name: String },
 }
 
-/// Switches, creates (switching to a new name), renames or deletes a game profile.
+/// Switches, creates (or duplicates), renames or deletes a game profile.
 #[tauri::command]
 #[specta::specta]
 pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -> AppResult<DetectedEnvironment> {
@@ -240,6 +246,7 @@ pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -
     let env = state.update_settings(|s| {
         let r = match &change {
             ProfileChange::Switch { name } => s.switch_profile(name),
+            ProfileChange::Create { name, copy_from } => s.create_profile(name, copy_from.as_deref()),
             ProfileChange::Rename { from, to } => s.rename_profile(from, to),
             ProfileChange::Delete { name } => s.delete_profile(name),
         };
