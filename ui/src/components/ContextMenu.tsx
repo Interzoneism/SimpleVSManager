@@ -1,9 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "./Toast";
 
-/** `checked` makes a checkbox item; `keepOpen` leaves the menu open after it (for toggling several). */
-type Action = { label: string; run: () => void | Promise<void>; disabled?: boolean; danger?: boolean; checked?: boolean; keepOpen?: boolean };
+/**
+ * `checked` makes a checkbox item; `keepOpen` leaves the menu open after it (for toggling several).
+ * `swatch` makes a colour dot (a CSS colour, or `null` for "no colour"); a group of only swatches
+ * is laid out as one row, with `label` as each dot's name.
+ */
+type Action = {
+  label: string; run: () => void | Promise<void>; disabled?: boolean; danger?: boolean; checked?: boolean; keepOpen?: boolean;
+  swatch?: string | null;
+};
 type Groups = (Action | false | undefined)[][];
 /** `below` opens the menu under the clicked control (a menu button) instead of at the pointer. */
 type OpenMenu = (event: ReactMouseEvent<HTMLElement>, label: string, groups: Groups, options?: { below?: boolean }) => void;
@@ -168,7 +175,16 @@ export function ContextMenuProvider({ children }: { children: ReactNode }) {
             items[next].focus();
           }}
         >
-          {menu.groups.map((group, index) => (
+          {menu.groups.map((group, index) => group.every((action) => action.swatch !== undefined) ? (
+            <div role="group" className="context-menu-group context-menu-swatches" key={index} aria-label="Colour">
+              {group.map((action) => (
+                <button key={action.label} type="button" role="menuitemradio" tabIndex={-1} title={action.label} aria-label={action.label}
+                  aria-checked={!!action.checked} className={`menu-swatch${action.swatch ? "" : " none"}${action.checked ? " current" : ""}`}
+                  style={action.swatch ? { "--swatch": action.swatch } as CSSProperties : undefined}
+                  disabled={action.disabled} onClick={() => void activate(action)} />
+              ))}
+            </div>
+          ) : (
             <div role="group" className="context-menu-group" key={index}>
               {group.map((action) => (
                 <button key={action.label} type="button" role={action.checked === undefined ? "menuitem" : "menuitemcheckbox"} tabIndex={-1}

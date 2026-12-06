@@ -122,6 +122,8 @@ pub struct ModShelf {
     pub name: String,
     pub collapsed: bool,
     pub mod_ids: Vec<String>,
+    /// Name of the shelf's colour from the UI's palette (e.g. "blue"); `None` is the default look.
+    pub color: Option<String>,
 }
 
 impl ModShelf {
@@ -141,6 +143,10 @@ impl ModShelf {
                 if shelf.name.is_empty() {
                     shelf.name = "Shelf".into();
                 }
+                shelf.color = shelf
+                    .color
+                    .map(|c| c.trim().to_ascii_lowercase())
+                    .filter(|c| !c.is_empty() && c.len() <= 24 && c.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-'));
                 shelf.mod_ids = shelf
                     .mod_ids
                     .iter()
@@ -566,7 +572,7 @@ mod shelf_tests {
     use super::*;
 
     fn shelf(id: &str, name: &str, mods: &[&str]) -> ModShelf {
-        ModShelf { id: id.into(), name: name.into(), collapsed: false, mod_ids: mods.iter().map(|m| m.to_string()).collect() }
+        ModShelf { id: id.into(), name: name.into(), collapsed: false, mod_ids: mods.iter().map(|m| m.to_string()).collect(), color: None }
     }
 
     #[test]
@@ -581,9 +587,19 @@ mod shelf_tests {
     }
 
     #[test]
+    fn normalize_cleans_shelf_colors() {
+        let colored = |c: Option<&str>| ModShelf { color: c.map(String::from), ..shelf("a", "A", &[]) };
+        let one = |c| ModShelf::normalize(vec![colored(c)]).remove(0).color;
+        assert_eq!(one(Some(" Blue ")), Some("blue".into()));
+        assert_eq!(one(Some("")), None);
+        assert_eq!(one(Some("url(x)")), None);
+        assert_eq!(one(None), None);
+    }
+
+    #[test]
     fn shelves_round_trip_and_default_empty() {
         let t = tempfile::tempdir().unwrap();
-        let s = Settings { mod_shelves: vec![shelf("a", "Utilities", &["attributerenderinglibrary"])], ..Default::default() };
+        let s = Settings { mod_shelves: vec![ModShelf { color: Some("teal".into()), ..shelf("a", "Utilities", &["attributerenderinglibrary"]) }], ..Default::default() };
         s.save(t.path()).unwrap();
         assert_eq!(Settings::load(t.path()).unwrap().mod_shelves, s.mod_shelves);
         let old: Settings = serde_json::from_str("{\"theme\":\"dark\"}").unwrap();
