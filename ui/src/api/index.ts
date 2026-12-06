@@ -25,6 +25,7 @@ import {
   type BackupProgress,
   type MorePreferences,
   type ProfileChange,
+  type ConfigLinkChange,
   type DetailsEdit,
   type ReportRequest,
   type Result,
@@ -732,6 +733,19 @@ export function useModConfigs(enabled = true) {
     enabled,
     staleTime: 0,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Links a config file to a mod by hand, to no mod, or back to the automatic match. */
+export function useLinkModConfig() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { relativePath: string; change: ConfigLinkChange }) => unwrap(commands.linkModConfig(a.relativePath, a.change)),
+    onSuccess: (list) => {
+      client.setQueriesData({ queryKey: ["modConfigs"] }, list);
+      // Saving a modlist offers config files by their mod.
+      void client.invalidateQueries({ queryKey: queryKeys.saveDefaults });
+    },
   });
 }
 

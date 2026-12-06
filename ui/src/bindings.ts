@@ -708,6 +708,18 @@ async listModConfigs() : Promise<Result<ConfigCandidate[], AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Links a config file to a mod by hand (or to none), or goes back to the automatic match.
+ * Returns the config list with the change applied.
+ */
+async linkModConfig(relativePath: string, change: ConfigLinkChange) : Promise<Result<ConfigCandidate[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("link_mod_config", { relativePath, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async readModConfig(relativePath: string) : Promise<Result<ConfigFile, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("read_mod_config", { relativePath }) };
@@ -1090,7 +1102,11 @@ relativePath: string;
 /**
  * Installed mod it most likely belongs to.
  */
-modId: string | null; modName: string | null; sizeBytes: number }
+modId: string | null; modName: string | null; sizeBytes: number; 
+/**
+ * The user linked this file by hand (to `mod_id`, or to no mod when that is `None`).
+ */
+linked: boolean }
 export type ConfigChoice = { relativePath: string; modId: string | null }
 export type ConfigDocument = { relativePath: string; format: ConfigFormat; text: string; 
 /**
@@ -1103,6 +1119,19 @@ export type ConfigFile = { document: ConfigDocument;
  */
 previous: string | null }
 export type ConfigFormat = "json" | "yaml"
+export type ConfigLinkChange = 
+/**
+ * Link the file to this mod.
+ */
+{ action: "mod"; modId: string } | 
+/**
+ * The file belongs to no mod.
+ */
+{ action: "noMod" } | 
+/**
+ * Forget the link and match the file automatically again.
+ */
+{ action: "automatic" }
 export type ConflictChoice = { reference: string; modlistName: string; version: string | null; hasConfig: boolean }
 export type DataBackupList = { backups: BackupSummary[]; location: string; 
 /**
@@ -1841,7 +1870,13 @@ customShortcutPath: string | null;
 /**
  * Set once the 2.x custom shortcut was copied over.
  */
-legacyShortcutImported: boolean }
+legacyShortcutImported: boolean; 
+/**
+ * Config files the user linked to a mod by hand, overriding the automatic match:
+ * lower-case path under ModConfig (`/` separated) -> mod id. An empty id means
+ * "belongs to no mod".
+ */
+configLinks: Partial<{ [key in string]: string }> }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.

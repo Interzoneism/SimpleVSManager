@@ -10,6 +10,8 @@ import { copyText, useContextMenu } from "../../components/ContextMenu";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/Switch";
 import { toast, useErrorToast } from "../../components/Toast";
+import type { ConfigCandidate } from "../../bindings";
+import { describeMatch, LinkModDialog } from "./LinkModDialog";
 
 const SAVED = "Saved. Applies next time the world loads.";
 
@@ -26,11 +28,14 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
   // is applied once: filter to the mod, then open its first file once the list is there.
   const handled = useRef<{ modId: string } | null>(null);
   const [pendingFocus, setPendingFocus] = useState(false);
+  const [focusedMod, setFocusedMod] = useState<string | null>(null);
+  const [linking, setLinking] = useState<ConfigCandidate | null>(null);
 
   useEffect(() => {
     if (!focusMod || handled.current === focusMod) return;
     handled.current = focusMod;
     setFilter(focusMod.modId);
+    setFocusedMod(focusMod.modId);
     setSelected(null);
     setPendingFocus(true);
   }, [focusMod]);
@@ -39,7 +44,7 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
     const q = filter.trim().toLowerCase();
     return (list.data ?? []).filter(
       (c) =>
-        (!installedOnly || c.modId != null) &&
+        (!installedOnly || c.modName != null) &&
         (!q || c.relativePath.toLowerCase().includes(q) || (c.modId ?? "").toLowerCase().includes(q) || (c.modName ?? "").toLowerCase().includes(q)),
     );
   }, [list.data, filter, installedOnly]);
@@ -57,7 +62,7 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
     <SplitWorkspace name="config-files" side="left">
       <aside className="config-list" aria-label="Config files">
         <div className="mods-toolbar">
-          <input type="search" className="search" placeholder="Filter by file or mod" aria-label="Filter config files" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          <input type="search" className="search" placeholder="Filter by file or mod" aria-label="Filter config files" value={filter} onChange={(e) => { setFilter(e.target.value); setFocusedMod(null); }} />
         </div>
         <div className="config-list-filter">
           <label className="checkbox small" title="Hide files that don't belong to a mod you have installed">
@@ -79,9 +84,11 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
           <p className="muted small">
             {list.data.length === 0
               ? "No config files in the ModConfig folder yet. Mods create them the first time the game runs with them."
-              : filter
-                ? "No config files match."
-                : "No config files belong to an installed mod."}
+              : focusedMod && filter === focusedMod
+                ? `No config file is matched to ${focusedMod}. If it has one, clear the filter, right-click the file and pick "Link to a mod…".`
+                : filter
+                  ? "No config files match."
+                  : "No config files belong to an installed mod."}
           </p>
         )}
         <ul className="modlist-rows" role="listbox" aria-label="Config files">
@@ -96,6 +103,7 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
               onClick={() => setSelected(c.relativePath)}
               onContextMenu={(event) => openMenu(event, `Actions for ${c.relativePath}`, [[
                 { label: "Open config", run: () => setSelected(c.relativePath) },
+                { label: "Link to a mod…", run: () => setLinking(c) },
                 { label: "Open the ModConfig folder", disabled: openFolder.isPending, run: () => openFolder.mutate("modConfig") },
               ], [
                 { label: "Copy relative path", run: () => copyText(c.relativePath) },
@@ -103,7 +111,10 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
               onKeyDown={(e) => e.key === "Enter" && setSelected(c.relativePath)}
             >
               <span className="modlist-name">{c.relativePath}</span>
-              <span className="muted small">{c.modName ?? "no matching mod"}</span>
+              <span className="muted small" title={describeMatch(c)}>
+                {c.modName ?? (c.modId ? `${c.modId} (not installed)` : "no matching mod")}
+                {c.linked && " · linked by you"}
+              </span>
             </li>
           ))}
         </ul>
@@ -112,8 +123,13 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
         </div>
       </aside>
       <div className="installed-main config-main">
-        {selected ? <FileEditor key={selected} path={selected} /> : <p className="empty-state">Select a config file.</p>}
+        {selected ? (
+          <FileEditor key={selected} path={selected} match={list.data?.find((c) => c.relativePath === selected) ?? null} onLink={setLinking} />
+        ) : (
+          <p className="empty-state">Select a config file.</p>
+        )}
       </div>
+      {linking && <LinkModDialog file={linking} onClose={() => setLinking(null)} />}
     </SplitWorkspace>
   );
 }
@@ -136,7 +152,7 @@ function saveInstalledOnly(on: boolean) {
   }
 }
 
-function FileEditor({ path }: { path: string }) {
+function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandidate | null; onLink: (c: ConfigCandidate) => void }) {
   const file = useModConfig(path);
   const save = useSaveModConfig();
   useErrorToast(save.error);
@@ -190,6 +206,11 @@ function FileEditor({ path }: { path: string }) {
           <Icon name="config" size={16} />
           <strong>{doc.relativePath}</strong>
         </div>
+        {match && (
+          <button type="button" className="link-button small cfg-mod-link" title="Change which mod this file belongs to" onClick={() => onLink(match)}>
+            <Icon name="edit" size={13} />{describeMatch(match)}
+          </button>
+        )}
         {isJson && tree !== null && (
           <div className="segmented" role="group" aria-label="Editor">
             <button type="button" aria-pressed={mode === "tree"} onClick={() => switchMode("tree")}><Icon name="lists" />Fields</button>
