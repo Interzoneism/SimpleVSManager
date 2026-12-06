@@ -332,8 +332,8 @@ export default function App() {
             </button>
           )}
           {env.data?.settings.offlineMode && (
-            <button type="button" className="offline-indicator" title="Offline mode" onClick={() => setTab("settings")}>
-              <Icon name="offline" size={13} />Offline
+            <button type="button" className="offline-indicator" aria-label="Offline mode" title="Offline mode" onClick={() => setTab("settings")}>
+              <Icon name="offline" size={13} /><span>Offline</span>
             </button>
           )}
           {(env.data?.gameVersion || appInfo.data) && (
@@ -351,12 +351,13 @@ export default function App() {
           <button
             type="button"
             className="primary launch-button"
+            aria-label={launch.isPending ? "Launching…" : "Launch Vintage Story"}
             disabled={!canLaunch || launch.isPending}
             title={shortcut ? `Launch through ${shortcut}` : canLaunch ? undefined : "Set the game and data folders first"}
             onClick={() => launch.mutate()}
           >
             <Icon name="play" />
-            {launch.isPending ? "Launching…" : "Launch Vintage Story"}
+            <span>{launch.isPending ? "Launching…" : "Launch Vintage Story"}</span>
           </button>
         </header>
         <ConfirmMods enabled={dataReady} onOpenMod={() => setTab("mods")} />

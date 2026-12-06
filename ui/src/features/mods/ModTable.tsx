@@ -3,7 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import type { InstalledMod, Os } from "../../bindings";
 import { iconUrl } from "../../lib/iconUrl";
 import { canToggleMod, latestShown, modStatus, modTags, statusLabel, type DbIndex, type SortDirection, type SortKey } from "./modView";
-import { formatDateTime } from "../../lib/format";
+import { shortSideLabel, formatDateTime } from "../../lib/format";
 import { COLUMN_DEFS, type ColumnId } from "./columns";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
 import { useLayoutPreference } from "../../components/SplitWorkspace";
@@ -200,7 +200,7 @@ export function ModTable(props: Props) {
         );
       case "name":
         return (
-          <div key={id} className="cell col-name" role="gridcell" title={mod.sourcePath}>
+          <div key={id} className="cell col-name" role="gridcell">
             <button type="button" className="mod-name-button" aria-haspopup="menu">
               {mod.iconKey ? (
                 <img className="mod-icon" src={iconUrl(props.os, mod.iconKey)} alt="" loading="lazy" />
@@ -208,8 +208,8 @@ export function ModTable(props: Props) {
                 <span className="mod-icon" aria-hidden="true" />
               )}
               <span className="mod-name">
-                <span className="mod-title">{mod.name}</span>
-                <span className="mod-id">{mod.modId}</span>
+                <span className="mod-title" title={mod.name}>{mod.name}</span>
+                <span className="mod-id" title={mod.modId}>{mod.modId}</span>
               </span>
             </button>
           </div>
@@ -227,7 +227,7 @@ export function ModTable(props: Props) {
       case "tags":
         return <TagsCell key={id} tags={modTags(props.db, mod)} />;
       case "side":
-        return <div key={id} className="cell col-side" role="gridcell">{mod.side ?? ""}</div>;
+        return <div key={id} className="cell col-side" role="gridcell" title={mod.side ?? undefined}>{shortSideLabel(mod.side)}</div>;
       case "modified":
         return (
           <div key={id} className="cell col-modified" role="gridcell" title={mod.modifiedMs != null ? new Date(mod.modifiedMs).toLocaleString() : undefined}>

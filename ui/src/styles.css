@@ -16,11 +16,11 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   background: var(--palette-interactive-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 7px 12px;
+  padding: 8px 12px;
   cursor: pointer;
   white-space: nowrap;
   box-shadow: var(--material-bevel);
@@ -44,7 +44,7 @@ input[type="search"], select {
   background: var(--palette-base-surface-shadowed);
   border: 1px solid var(--palette-bevel-shadow);
   border-radius: var(--radius);
-  padding: 7px 10px;
+  padding: 8px;
 }
 /*
  * Dropdowns everywhere: only as wide as their longest choice (never stretched to fill a row), with
@@ -297,10 +297,13 @@ button.nav-button {
 .library-status .status-updates { color: var(--accent); }
 .library-status .status-problems { color: var(--palette-warning); }
 .mods-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.mods-toolbar .search { flex: 0 1 320px; }
+.mods-toolbar > .search { flex: 1 1 192px; min-width: 0; max-width: 320px; }
 .mods-toolbar.wrap { flex-wrap: wrap; }
 .mods-toolbar .muted { margin: 0; }
-.library-toolbar .results-count:empty { display: none; }
+.browse-list-info { white-space: nowrap; }
+.mods-toolbar .header-spacer { flex: 1 0 0; }
+.library-toolbar .results-count:empty, .update-check-status:empty { display: none; }
+.library-update-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 .search-field { position: relative; display: flex; align-items: center; flex: 1 1 185px; min-width: 0; max-width: 310px; }
 .search-field .ui-icon { position: absolute; left: 10px; color: var(--palette-grey); pointer-events: none; }
 .mods-toolbar .search-field .search { flex: 1; width: 100%; min-width: 0; padding-left: 34px; background: var(--surface); }
@@ -316,6 +319,7 @@ button.nav-button {
 .mod-scroll { flex: 1; min-height: 0; overflow: auto; }
 .mod-table-body { position: relative; min-width: var(--table-min-width, 880px); }
 .mod-header .cell { position: relative; overflow: visible; }
+.mod-header .col-name .sort-button { margin-inline-start: calc(var(--mod-icon-size, 32px) + 8px); max-width: calc(100% - var(--mod-icon-size, 32px) - 8px); }
 .col-resize { position: absolute; top: 6px; bottom: 6px; right: -4px; width: 8px; z-index: 2; cursor: col-resize; touch-action: none; }
 .col-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: var(--border); }
 .col-resize:hover::after, .col-resize.dragging::after { background: var(--accent); }
@@ -382,18 +386,17 @@ button.nav-button {
 .mod-header { position: sticky; top: 0; z-index: 1; background: var(--palette-interactive-surface); cursor: default; }
 .cell { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .col-active { display: flex; justify-content: center; }
-.sort-button { background: transparent; border: 0; padding: 5px 0; font-size: 12px; font-weight: 650; color: var(--palette-grey); }
+.sort-button { max-width: 100%; gap: 4px; background: transparent; border: 0; padding: 5px 0; font-size: 12px; font-weight: 650; color: var(--palette-grey); }
+.sort-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sort-button:hover:not(:disabled) { background: transparent; color: var(--palette-white); }
 
 .mod-icon { width: var(--mod-icon-size, 32px); height: var(--mod-icon-size, 32px); border-radius: var(--radius); object-fit: cover; flex: none; }
-.mod-name-button { gap: 10px; }
+.mod-name-button { gap: 8px; }
 .rows-medium .mod-title { font-size: 15px; }
 .rows-large .mod-title { font-size: 16px; }
 .rows-large .mod-id, .rows-medium .mod-id { font-size: 12px; }
-.rows-large .mod-icon { border-radius: var(--radius); }
-.mod-icon.placeholder { font-size: calc(var(--mod-icon-size, 32px) * 0.45); }
 .row-size button { min-width: 30px; padding: 4px 8px; }
-.mod-icon.placeholder, .details-icon.placeholder {
+.details-icon.placeholder {
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--palette-interactive-surface); color: var(--palette-grey); font-weight: 600;
 }
@@ -500,7 +503,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 
 /* --- Mod browser --- */
 .browse-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; padding: 2px; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; padding: 4px; }
 .mod-card {
   display: flex; gap: 14px; text-align: left; white-space: normal; align-items: flex-start;
   padding: 15px; min-height: 156px; min-width: 0; overflow-wrap: anywhere;
@@ -517,7 +520,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 .load-more { display: flex; justify-content: center; padding: 12px; }
 
 /* Mod browser cards, laid out like the Mod DB's own list: 3:2 picture on top, text below. */
-.db-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr)); gap: 14px; padding: 2px; }
+.db-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr)); gap: 12px; padding: 4px; }
 .db-card {
   position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
   gap: 0; padding: 0; min-width: 0; overflow: hidden; text-align: left; white-space: normal;
@@ -713,7 +716,7 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 .modlist-row.single { grid-template-columns: 1fr; gap: 0; }
 .split-left:not(:has(> .config-main)) > .config-list { width: 100%; }
 .config-main > .close-details { position: absolute; top: 8px; right: 8px; z-index: 1; }
-.config-main .config-file-title { padding-right: 32px; }
+.config-main .cfg-toolbar { padding-right: 32px; }
 .config-main { position: relative; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
 .config-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .config-text { flex: 1; min-height: 0; width: 100%; resize: none; font-family: var(--font-mono); font-size: 12px; background: var(--palette-base-surface-shadowed); color: var(--palette-text-primary); border: 1px solid var(--palette-bevel-shadow); border-radius: 3px; padding: 8px; }
@@ -726,7 +729,7 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 .cfg-link-file { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
 .cfg-link-file .ui-icon { color: var(--accent); flex: none; }
 .cfg-link-list { flex: 1 1 auto; min-height: 120px; max-height: 45vh; overflow-y: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); }
-.cfg-changes { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--palette-warning); white-space: nowrap; }
+.cfg-changes { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--palette-warning); white-space: nowrap; }
 .cfg-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--palette-warning); }
 .cfg-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 4px -12px -12px; padding: 6px 12px 24px; }
 .cfg-content { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -824,26 +827,38 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 @media (max-width: 1130px) {
   .app:not(.sidebar-collapsed) { grid-template-columns: 190px minmax(0, 1fr); }
   .nav-button { font-size: 13px; }
+  .app:not(.sidebar-collapsed) .header-versions { display: none; }
 }
 
 @media (max-width: 1020px) {
   .app:not(.sidebar-collapsed) .split-right { flex-direction: column; }
   .app:not(.sidebar-collapsed) .split-right > .workspace-divider { display: none; }
-  .app:not(.sidebar-collapsed) .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 10px; }
+  .app:not(.sidebar-collapsed) .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 8px; }
   .app:not(.sidebar-collapsed) .split-right.split-wide > .details { height: 54%; }
+}
+
+@media (max-width: 900px) {
+  .app-header { gap: 8px; }
+  .app-header .menu-bar { gap: 0; }
+  .app-header .menu-bar button { padding-inline: 8px; }
+  .app-header .launch-button { padding-inline: 8px; }
+  .app-header .launch-button span { display: none; }
 }
 
 @media (max-width: 850px) {
   .split-right { flex-direction: column; }
   .split-right > .workspace-divider { display: none; }
-  .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 10px; }
+  .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 8px; }
   .split-right.split-wide > .details { height: 54%; }
   .header-versions { display: none; }
-  .app-header { gap: 8px; }
-  .library-toolbar .results-count, .library-toolbar .update-check-status { flex-basis: 100%; order: 1; }
+  .library-toolbar .results-count { flex-basis: 100%; order: 1; }
   .library-toolbar .update-check-status:not(.checking) { display: none; }
   .library-toolbar .search-field { flex-basis: 145px; }
-  .library-toolbar .header-spacer { flex: 0; }
+}
+
+@media (max-width: 780px) {
+  .app-header .offline-indicator span { display: none; }
+  .app-header .menu-bar button { padding-inline: 4px; }
 }
 
 @media (max-width: 700px) {
@@ -852,7 +867,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
   .app-icon { width: 24px; height: 24px; }
   .brand-name { font-size: 12px; }
   button.nav-button { font-size: 12px; white-space: normal; }
-  .split-left > .config-list { min-width: 0; width: min(var(--pane-width), 45%); }
+  .split-left:has(> .config-main) > .config-list { min-width: 0; width: min(var(--pane-width), 45%); }
   .cfg-row { flex-wrap: wrap; gap: 8px; }
   .cfg-control { max-width: 100%; }
 }
@@ -881,16 +896,15 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .icon-swatch-default { background: var(--selection); color: var(--accent); }
 .icon-swatch.selected { border-color: var(--palette-white); }
 
-.modlist-card-lines { display: flex; flex-direction: column; gap: 2px; color: var(--palette-text-secondary, var(--palette-grey)); }
+.modlist-card-lines { display: flex; flex-direction: column; gap: 4px; color: var(--palette-text-secondary, var(--palette-grey)); }
 .modlist-card-lines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .modlist-card-foot { min-width: 0; }
 .modlist-card:has(.modlist-card-icon-slot) .modlist-card-foot { padding-left: 32px; }
-/* Same space above and below the icon: card padding = gap under the title. */
-.modlist-card-grid .modlist-card { gap: 14px; padding: 14px; }
-.modlist-card-foot-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-.modlist-card-foot-line { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.modlist-card-grid .modlist-card { gap: 8px; padding: 12px; }
+.modlist-card-foot-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.modlist-card-foot-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; white-space: nowrap; }
 .modlist-card-foot-line > .muted { overflow: hidden; text-overflow: ellipsis; }
-.modlist-card-foot-line .modlist-card-badges { flex-wrap: nowrap; flex: none; }
+.modlist-card-foot-line .modlist-card-badges { min-width: 0; }
 .modlist-card-lines strong { font-weight: 650; color: var(--palette-white); }
 .toolbar-toggle {
   padding: 5px 10px; border: 1px solid var(--border); border-radius: 3px; font-size: 13px; white-space: nowrap;
@@ -1056,7 +1070,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
   border: 2px solid color-mix(in srgb, var(--published) 70%, var(--border));
   background: color-mix(in srgb, var(--published) 5%, var(--surface));
 }
-.modlist-card-grid .modlist-card.published { padding: 13px; }
+.modlist-card-grid .modlist-card.published { padding: 11px; }
 .modlist-card.published.selected { border-color: var(--published); background: color-mix(in srgb, var(--published) 10%, var(--selection)); }
 /* Followed modlists (read-only copies of someone else's): a slightly tinted border. */
 .modlist-card.following { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
@@ -1119,7 +1133,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .drag-ghost-icon.placeholder { display: inline-flex; align-items: center; justify-content: center; background: var(--palette-interactive-surface); color: var(--palette-grey); }
 body.pointer-dragging, body.pointer-dragging * { cursor: grabbing !important; user-select: none; }
 /* Load/Save modlist controls in the Installed mods toolbar, right of the row-size switch. */
-.modlist-quick-actions { display: inline-flex; align-items: center; gap: 6px; }
+.modlist-quick-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .modlist-quick-actions > select { width: 170px; min-width: 0; }
 .modlist-quick-actions > button { display: inline-flex; align-items: center; white-space: nowrap; }
 .modlist-quick-actions .ui-icon { width: 15px; height: 15px; flex: none; }
@@ -1214,7 +1228,7 @@ body.pointer-dragging, body.pointer-dragging * { cursor: grabbing !important; us
 
 .report-problems { margin-bottom: 10px; }
 .report-problems summary {
-  display: inline-flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; user-select: none;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; user-select: none;
   padding: 3px 10px 3px 8px; border-radius: 999px; color: var(--palette-text-primary);
   background: color-mix(in srgb, var(--palette-error) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--palette-error) 30%, transparent);
@@ -1226,7 +1240,7 @@ body.pointer-dragging, body.pointer-dragging * { cursor: grabbing !important; us
 .report-problems-count { min-width: 18px; padding: 0 5px; border-radius: 999px; text-align: center; font-weight: 650; background: color-mix(in srgb, var(--palette-error) 30%, transparent); }
 .report-problems ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .report-problems li {
-  padding: 7px 10px; border-radius: var(--radius); border-left: 3px solid color-mix(in srgb, var(--palette-error) 70%, transparent);
+  padding: 8px; border-radius: var(--radius); border-left: 3px solid color-mix(in srgb, var(--palette-error) 70%, transparent);
   background: var(--palette-base-surface-shadowed); white-space: pre-wrap;
 }
 
@@ -1389,7 +1403,7 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 
 /* Mod DB toolbar: sort order toggle beside the sort dropdown, and the game version picker. */
 .sort-control { display: inline-flex; align-items: center; gap: 4px; }
-.sort-direction { padding: 7px 10px; gap: 4px; }
+.sort-direction { padding: 8px; gap: 4px; }
 .select-button {
   justify-content: flex-start;
   padding-right: 34px;

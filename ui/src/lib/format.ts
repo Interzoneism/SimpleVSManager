@@ -39,3 +39,17 @@ export function formatAgo(ms: number, now = Date.now()): string {
   if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
   return formatDate(ms);
 }
+
+/** Compact side labels for tables. Preserve unknown metadata as supplied. */
+export function shortSideLabel(side: string | null) {
+  switch (side?.toLowerCase()) {
+    case "both":
+    case "universal":
+    case "client and server": return "Both";
+    case "client":
+    case "client only": return "Client";
+    case "server":
+    case "server only": return "Server";
+    default: return side ?? "";
+  }
+}
