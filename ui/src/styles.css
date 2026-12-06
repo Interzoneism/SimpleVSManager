@@ -181,11 +181,7 @@ button.nav-button {
 .profile-button span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .profile-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 
-.app-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 0 var(--workspace-padding) var(--workspace-padding); }
-.page-heading { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 23px 0 18px; }
-.page-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
-.page-title-info { white-space: nowrap; }
-.page-heading h1 { margin: 0; font-size: clamp(24px, 2.5vw, 34px); line-height: 1.15; letter-spacing: -.035em; color: var(--palette-white); }
+.app-main { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: auto; padding: 16px var(--workspace-padding) var(--workspace-padding); }
 
 .empty-state { color: var(--palette-grey); padding: 24px; text-align: center; }
 .setup-empty {
@@ -290,48 +286,12 @@ button.nav-button {
 .workspace-divider:is(:hover, :focus-visible, :active)::before { background: var(--accent); }
 .split-workspace:has(.workspace-divider:active) { user-select: none; }
 
-/* Equal-width filter buttons, as narrow as the widest one's content allows. */
-.library-overview {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  width: max-content;
-  max-width: 100%;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-button.library-stat {
-  min-width: 0;
-  min-height: 60px;
-  padding: 8px 14px 8px 10px;
-  justify-content: flex-start;
-  gap: 10px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: left;
-}
-button.library-stat[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--palette-interactive-surface);
-  background: var(--selection);
-}
-.stat-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius);
-  background: var(--palette-interactive-surface);
-  color: var(--palette-grey);
-}
-.stat-all .stat-icon, .stat-updates .stat-icon { color: var(--accent); }
-.stat-active .stat-icon { color: var(--palette-success); }
-.stat-problems .stat-icon { color: var(--palette-warning); }
-.stat-body { min-width: 0; display: grid; gap: 1px; }
-.stat-body strong { font-size: 23px; font-variant-numeric: tabular-nums; line-height: 1; color: var(--palette-white); }
-.stat-body span { font-size: 12px; color: var(--palette-grey); }
-
+.library-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin-bottom: 8px; color: var(--palette-grey); }
+.library-status button { padding: 2px 4px; background: transparent; border-color: transparent; font-variant-numeric: tabular-nums; }
+.library-status button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.library-status .status-active { color: var(--palette-success); }
+.library-status .status-updates { color: var(--accent); }
+.library-status .status-problems { color: var(--palette-warning); }
 .mods-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .mods-toolbar .search { flex: 0 1 320px; }
 .mods-toolbar.wrap { flex-wrap: wrap; }
@@ -461,10 +421,6 @@ button.library-stat[aria-pressed="true"] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-.details.empty { display: grid; place-items: center; text-align: center; }
-.details.empty > * { max-width: 235px; }
-.details.empty h2 { color: var(--palette-white); font-size: 16px; margin: 13px 0 4px; }
-.details.empty p { line-height: 1.5; }
 .details > .close-details { position: absolute; top: 10px; right: 10px; }
 .details > .close-details + .details-header { padding-right: 32px; }
 .details-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
@@ -755,7 +711,10 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 /* The file list scrolls on its own, under the filter (the shared row style clips overflow). */
 .config-list .modlist-rows { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .modlist-row.single { grid-template-columns: 1fr; gap: 0; }
-.config-main { overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.split-left:not(:has(> .config-main)) > .config-list { width: 100%; }
+.config-main > .close-details { position: absolute; top: 8px; right: 8px; z-index: 1; }
+.config-main .config-file-title { padding-right: 32px; }
+.config-main { position: relative; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
 .config-editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .config-text { flex: 1; min-height: 0; width: 100%; resize: none; font-family: var(--font-mono); font-size: 12px; background: var(--palette-base-surface-shadowed); color: var(--palette-text-primary); border: 1px solid var(--palette-bevel-shadow); border-radius: 3px; padding: 8px; }
 /* Config editor, Fields view: cards of settings with the control next to its label. */
@@ -865,7 +824,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 @media (max-width: 1130px) {
   .app:not(.sidebar-collapsed) { grid-template-columns: 190px minmax(0, 1fr); }
   .nav-button { font-size: 13px; }
-  .stat-icon { width: 28px; height: 28px; }
 }
 
 @media (max-width: 1020px) {
@@ -873,7 +831,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
   .app:not(.sidebar-collapsed) .split-right > .workspace-divider { display: none; }
   .app:not(.sidebar-collapsed) .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 10px; }
   .app:not(.sidebar-collapsed) .split-right.split-wide > .details { height: 54%; }
-  .app:not(.sidebar-collapsed) .split-right > .details.empty { display: none; }
 }
 
 @media (max-width: 850px) {
@@ -881,11 +838,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
   .split-right > .workspace-divider { display: none; }
   .split-right > .details { width: 100%; height: 42%; min-height: 115px; margin-top: 10px; }
   .split-right.split-wide > .details { height: 54%; }
-  .split-right > .details.empty { display: none; }
-  .header-versions, .stat-icon { display: none; }
-  .library-overview { gap: 6px; margin-bottom: 12px; }
-  button.library-stat { padding: 8px; min-height: 59px; }
-  .stat-body strong { font-size: 20px; }
+  .header-versions { display: none; }
   .app-header { gap: 8px; }
   .library-toolbar .results-count, .library-toolbar .update-check-status { flex-basis: 100%; order: 1; }
   .library-toolbar .update-check-status:not(.checking) { display: none; }
@@ -899,7 +852,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
   .app-icon { width: 24px; height: 24px; }
   .brand-name { font-size: 12px; }
   button.nav-button { font-size: 12px; white-space: normal; }
-  .library-overview { grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); }
   .split-left > .config-list { min-width: 0; width: min(var(--pane-width), 45%); }
   .cfg-row { flex-wrap: wrap; gap: 8px; }
   .cfg-control { max-width: 100%; }
@@ -1132,7 +1084,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .details-toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 34px 12px 0; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
 
 /* --- Modlist builder (beside the Mod DB cards) --- */
-.builder-closed > .workspace-divider { display: none; }
 .builder-pane { display: flex; flex-direction: column; gap: 10px; overflow: hidden; transition: box-shadow 80ms, border-color 80ms; }
 .builder-pane.drop-active { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 .builder-pane.drag-out .mod-row.dragging { opacity: 0.35; }

@@ -2,7 +2,6 @@ import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
   useInstallManagerUpdate } from "./api";
-import { BuilderToggle } from "./features/browser/ModlistBuilder";
 import { ModBrowser } from "./features/browser/ModBrowser";
 import { SetupOverview } from "./features/setup/SetupOverview";
 import { InstalledMods } from "./features/mods/InstalledMods";
@@ -254,15 +253,7 @@ export default function App() {
           </button>
         </header>
         <ConfirmMods enabled={dataReady} onOpenMod={() => setTab("mods")} />
-        <main className="app-main" ref={main}>
-          <div className="page-heading">
-            <div className="page-title">
-              <h1>{pages[tab].title}</h1>
-              {/* The Mod DB page fills this in with its list size and age. */}
-              <span id="browse-heading-info" className="page-title-info muted small" hidden={tab !== "browse"} />
-            </div>
-            {tab === "browse" && dataReady && <BuilderToggle />}
-          </div>
+        <main className="app-main" ref={main} aria-label={pages[tab].title}>
           {env.isPending && <p className="empty-state">Looking for Vintage Story…</p>}
           {env.isError && <p className="empty-state error-text">Detection failed: {env.error.message}</p>}
           {env.data && !dataReady && tab !== "settings" && (

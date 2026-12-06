@@ -205,9 +205,7 @@ export function ModTable(props: Props) {
               {mod.iconKey ? (
                 <img className="mod-icon" src={iconUrl(props.os, mod.iconKey)} alt="" loading="lazy" />
               ) : (
-                <span className="mod-icon placeholder" aria-hidden>
-                  {mod.name.slice(0, 1).toUpperCase()}
-                </span>
+                <span className="mod-icon" aria-hidden="true" />
               )}
               <span className="mod-name">
                 <span className="mod-title">{mod.name}</span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { InstalledMod, Os, UpdateProgress } from "../../bindings";
 import {
@@ -51,7 +51,7 @@ import { ModlistPicker } from "../modlists/ModlistPicker";
 import { canQuickSwitch } from "../modlists/modlistView";
 import { quickSwitchNotice, showQuickSwitchToast, useQuickSwitch } from "../modlists/quickSwitch";
 import type { ModShelf, ModlistSummary } from "../../bindings";
-import { Icon, type IconName } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
 import { SplitWorkspace, useLayoutPreference } from "../../components/SplitWorkspace";
 import { copyText, useContextMenu } from "../../components/ContextMenu";
 import { toast, useErrorToast } from "../../components/Toast";
@@ -295,30 +295,44 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   const dbState = moddb.data;
   const checking = refreshDb.isPending;
   const lastChecked = dbState?.entries.reduce((max, e) => Math.max(max, e.summary.fetchedMs), 0) ?? 0;
-  const filters: { value: StatusFilter; label: string; count: number; icon: IconName }[] = [
-    { value: "all", label: "Installed", count: summary.total, icon: "library" },
-    { value: "active", label: "Enabled", count: enabledCount, icon: "check" },
-    { value: "disabled", label: "Disabled", count: summary.total - enabledCount, icon: "panel" },
-    { value: "updates", label: "Updates", count: updateCount, icon: "update" },
-    { value: "problems", label: "Problems", count: summary.problems, icon: "warning" },
+  const filters: { value: StatusFilter; label: string; count: number }[] = [
+    { value: "all", label: summary.total === 1 ? "mod" : "mods", count: summary.total },
+    { value: "active", label: "enabled", count: enabledCount },
+    { value: "updates", label: updateCount === 1 ? "update" : "updates", count: updateCount },
+    { value: "problems", label: summary.problems === 1 ? "problem" : "problems", count: summary.problems },
   ];
+  const availableFilters = filters.filter((filter) => filter.count > 0);
+  const disabledCount = summary.total - enabledCount;
 
   return (
     <div className="workspace-page">
-      <div className="library-overview" role="group" aria-label="Filter installed mods by status">
-        {filters.map((filter) => (
-          <button
-            key={filter.value}
-            type="button"
-            className={`library-stat stat-${filter.value}`}
-            aria-pressed={status === filter.value}
-            onClick={() => setStatus(filter.value)}
-          >
-            <span className="stat-icon"><Icon name={filter.icon} /></span>
-            <span className="stat-body"><strong>{filter.count}</strong><span>{filter.label}</span></span>
-          </button>
-        ))}
-      </div>
+      {availableFilters.length > 0 && (
+        <div
+          className="library-status"
+          role="group"
+          aria-label="Filter installed mods by status"
+          title={disabledCount ? "Right-click for the disabled mods filter" : undefined}
+          onContextMenu={disabledCount ? (event) => openMenu(event, "Mod status", [[{
+            label: disabledCount + " disabled",
+            checked: status === "disabled",
+            run: () => setStatus(status === "disabled" ? "all" : "disabled"),
+          }]]) : undefined}
+        >
+          {availableFilters.map((filter, index) => (
+            <Fragment key={filter.value}>
+              {index > 0 && <span aria-hidden="true">·</span>}
+              <button
+                type="button"
+                className={"status-" + filter.value}
+                aria-pressed={status === filter.value}
+                onClick={() => setStatus(status === filter.value ? "all" : filter.value)}
+              >
+                {filter.count} {filter.label}
+              </button>
+            </Fragment>
+          ))}
+        </div>
+      )}
       <SplitWorkspace name="installed-mods">
         <div className="installed-main">
           <div className="mods-toolbar wrap library-toolbar">
@@ -420,7 +434,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
             )}
           />
         </div>
-        <ModDetails
+        {selectedMods.length > 0 && <ModDetails
           os={os}
           mods={selectedMods}
           db={db}
@@ -432,7 +446,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
           onInstallVersion={(m, version) => installVersions([{ key: m.key, version }])}
           onEditConfig={onEditConfig}
           onClose={() => setSelected(new Set())}
-        />
+        />}
         {savingModlist && (
           <SaveModlistDialog
             existing={modlists.data ?? []}

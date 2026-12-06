@@ -238,27 +238,23 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
           )}
         </div>
       </div>
-      <aside className={`details server-details${selected ? "" : " empty"}`} aria-label="Server details">
-        {selected ? (
-          <>
-            <CloseDetails onClose={() => setSelection(null)} />
-            <ServerDetails
-              server={selected}
-              gameVersion={gameVersion}
-              busy={busy}
-              joining={join.isPending}
-              rows={selected.listed ? serverModRows(selected.listed.mods, mods.data?.mods, downloaded.data) : null}
-              onJoin={(askPassword) => startJoin(selected, askPassword)}
-              onFavorite={() => toggleFavorite(selected)}
-              onEdit={selected.saved ? () => setDialog({ kind: "edit", server: selected.saved! }) : undefined}
-              onRemove={selected.saved ? () => void remove(selected.saved!) : undefined}
-              onOpenFolder={() => openFolder.mutate("modsByServer")}
-            />
-          </>
-        ) : (
-          <p className="muted details-empty-text">Select a server to see its mods and join it.</p>
-        )}
-      </aside>
+      {selected && (
+        <aside className="details server-details" aria-label="Server details">
+          <CloseDetails onClose={() => setSelection(null)} />
+          <ServerDetails
+            server={selected}
+            gameVersion={gameVersion}
+            busy={busy}
+            joining={join.isPending}
+            rows={selected.listed ? serverModRows(selected.listed.mods, mods.data?.mods, downloaded.data) : null}
+            onJoin={(askPassword) => startJoin(selected, askPassword)}
+            onFavorite={() => toggleFavorite(selected)}
+            onEdit={selected.saved ? () => setDialog({ kind: "edit", server: selected.saved! }) : undefined}
+            onRemove={selected.saved ? () => void remove(selected.saved!) : undefined}
+            onOpenFolder={() => openFolder.mutate("modsByServer")}
+          />
+        </aside>
+      )}
       {dialog?.kind === "edit" && (
         <EditServerDialog
           server={dialog.server}
