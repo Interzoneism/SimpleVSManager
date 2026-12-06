@@ -32,7 +32,7 @@ function mod(partial: Partial<InstalledMod> & { name: string }): InstalledMod {
   };
 }
 
-const shelf = (id: string, modIds: string[], collapsed = false): ModShelf => ({ id, name: id, collapsed, modIds });
+const shelf = (id: string, modIds: string[], collapsed = false): ModShelf => ({ id, name: id, collapsed, modIds, color: null });
 
 const all = [mod({ name: "Fowl" }), mod({ name: "Fotsa", isActive: false }), mod({ name: "Patches" }), mod({ name: "Other" })];
 

@@ -9,7 +9,7 @@ import { TableHeader, useColumnLayout } from "../../components/TableHeader";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/Switch";
 import { usePointerDrag, type DragPoint } from "../../components/pointerDrag";
-import { rowKey, shelfActiveState, type ShelfHeader, type ShelfRow } from "./shelves";
+import { rowKey, shelfActiveState, shelfColor, type ShelfHeader, type ShelfRow } from "./shelves";
 
 const HEADER_HEIGHT = 42;
 const SHELF_HEIGHT = 40;
@@ -73,6 +73,7 @@ export function ModTable(props: Props) {
   const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.medium;
   const rowHeight = size.row;
   const rows: ShelfRow[] = shelves?.rows ?? mods.map((mod) => ({ kind: "mod", mod, shelfId: null }));
+  const colorOfShelf = new Map(rows.flatMap((row) => (row.kind === "shelf" && row.shelf ? [[row.shelf.id, shelfColor(row.shelf)] as const] : [])));
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   // A new key function whenever the rows change makes the virtualizer re-read row heights.
@@ -284,6 +285,7 @@ export function ModTable(props: Props) {
               const status = modStatus(mod);
               const isSelected = selected.has(mod.key);
               const shelfId = row.shelfId ?? "";
+              const color = row.shelfId ? colorOfShelf.get(row.shelfId) : null;
               return (
                 <div
                   key={mod.key}
@@ -291,8 +293,8 @@ export function ModTable(props: Props) {
                   aria-rowindex={item.index + 2}
                   aria-selected={isSelected}
                   data-drop-shelf={shelves ? shelfId : undefined}
-                  className={`mod-row status-${status}${isSelected ? " selected" : ""}${shelves && dropTarget === shelfId ? " drop-target" : ""}${shelves ? " on-shelf" : ""}`}
-                  style={style}
+                  className={`mod-row status-${status}${isSelected ? " selected" : ""}${shelves && dropTarget === shelfId ? " drop-target" : ""}${shelves ? " on-shelf" : ""}${color ? " shelf-colored" : ""}`}
+                  style={color ? { ...style, "--shelf-color": color } as CSSProperties : style}
                   onClick={(e) => onRowClick(e, mod)}
                   onPointerDown={(e) => {
                     const keys = isSelected ? mods.filter((m) => selected.has(m.key)).map((m) => m.key) : [mod.key];
@@ -336,7 +338,12 @@ function ShelfHeaderRow({ header, style, index, busy, handlers, selected, dropTa
   const renaming = !!shelf && handlers.renaming === shelf.id;
   const state = shelfActiveState(installed);
   const enabled = installed.filter((m) => m.isActive).length;
-  const shown = mods.length < installed.length ? `${mods.length} of ${installed.length}` : `${installed.length}`;
+  const disabled = installed.length - enabled;
+  const color = shelfColor(shelf);
+  const filtered = mods.length < installed.length;
+  const summary = installed.length === 0
+    ? "Empty shelf"
+    : `${filtered ? `${mods.length} of ${installed.length} shown` : `${installed.length} ${installed.length === 1 ? "mod" : "mods"}`}, ${disabled === 0 ? "all enabled" : `${enabled} enabled`}`;
   return (
     <div
       role="row"
@@ -345,8 +352,8 @@ function ShelfHeaderRow({ header, style, index, busy, handlers, selected, dropTa
       aria-selected={selected}
       data-drop-shelf={id}
       data-shelf-header={id}
-      className={`shelf-row${shelf ? "" : " shelf-other"}${selected ? " selected" : ""}${dropTarget ? " drop-target" : ""}${dragging ? " dragging" : ""}`}
-      style={style}
+      className={`shelf-row${shelf ? "" : " shelf-other"}${selected ? " selected" : ""}${dropTarget ? " drop-target" : ""}${dragging ? " dragging" : ""}${color ? " shelf-colored" : ""}`}
+      style={color ? { ...style, "--shelf-color": color } as CSSProperties : style}
       onPointerDown={onPointerDown}
       onClick={(e) => {
         if (endedDrag() || renaming) return;
@@ -382,8 +389,9 @@ function ShelfHeaderRow({ header, style, index, busy, handlers, selected, dropTa
       ) : (
         <span className="shelf-name" title={shelf ? "Double-click to rename, drag to reorder" : undefined}>{name}</span>
       )}
-      <span className="shelf-count muted small">
-        {shown} {installed.length === 1 ? "mod" : "mods"}{installed.length > 0 ? ` · ${enabled} enabled` : ""}
+      <span className="shelf-meta" title={summary}>
+        <span className="shelf-count">{filtered ? `${mods.length} / ${installed.length}` : installed.length}</span>
+        {installed.length > 0 && disabled > 0 && <span className="shelf-off">{disabled} disabled</span>}
       </span>
     </div>
   );

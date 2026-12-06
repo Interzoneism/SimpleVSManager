@@ -1596,7 +1596,11 @@ clientSettingsFound: boolean }
  * lower-case mod id, so a shelf keeps its mods across updates and reinstalls. A mod is on at
  * most one shelf.
  */
-export type ModShelf = { id: string; name: string; collapsed: boolean; modIds: string[] }
+export type ModShelf = { id: string; name: string; collapsed: boolean; modIds: string[]; 
+/**
+ * Name of the shelf's colour from the UI's palette (e.g. "blue"); `None` is the default look.
+ */
+color: string | null }
 export type ModSourceKind = "folder" | "zip" | 
 /**
  * Loose `.cs` file: can't be managed without a modinfo.json.

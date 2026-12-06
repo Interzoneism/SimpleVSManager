@@ -7,6 +7,27 @@ import { canToggleMod } from "./modView";
  * shelf are listed under "Other mods" (the `null` shelf).
  */
 
+/**
+ * Colours a shelf can have: the same muted palette (and ids) as modlist icons, using each
+ * theme's glyph colour. Stored by id; `null` is the default, uncoloured look.
+ */
+export const SHELF_COLORS = [
+  { id: "sage", label: "Sage", value: "#a9c5a4" },
+  { id: "moss", label: "Moss", value: "#c7cc90" },
+  { id: "ochre", label: "Ochre", value: "#dcc490" },
+  { id: "clay", label: "Clay", value: "#e1aa8e" },
+  { id: "rose", label: "Rose", value: "#e5b0be" },
+  { id: "plum", label: "Plum", value: "#c8abcc" },
+  { id: "indigo", label: "Indigo", value: "#aeb5e3" },
+  { id: "slate", label: "Slate", value: "#a4b6ca" },
+  { id: "teal", label: "Teal", value: "#90c9c1" },
+  { id: "parchment", label: "Parchment", value: "#ddd5c4" },
+] as const;
+
+/** The CSS colour of a shelf, or `null` when it has none (or an unknown one). */
+export const shelfColor = (shelf: ModShelf | null) =>
+  SHELF_COLORS.find((c) => c.id === shelf?.color)?.value ?? null;
+
 /** The id a mod is stored under on a shelf. */
 export const shelfModId = (mod: InstalledMod) => (mod.modId || mod.key).toLowerCase();
 
@@ -85,7 +106,7 @@ export function moveToShelf(shelves: ModShelf[], modIds: string[], target: strin
 
 /** Adds a shelf at the end holding `modIds` (taken off their old shelves). */
 export function addShelf(shelves: ModShelf[], id: string, name: string, modIds: string[]): ModShelf[] {
-  return moveToShelf([...shelves, { id, name, collapsed: false, modIds: [] }], modIds, id);
+  return moveToShelf([...shelves, { id, name, collapsed: false, modIds: [], color: null }], modIds, id);
 }
 
 export function updateShelf(shelves: ModShelf[], id: string, change: Partial<ModShelf>): ModShelf[] {

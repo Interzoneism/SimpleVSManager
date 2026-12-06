@@ -37,6 +37,8 @@ import {
   newShelfId,
   nextShelfName,
   reorderShelf,
+  SHELF_COLORS,
+  shelfColor,
   shelfModId,
   updateShelf,
   type ShelfHeader,
@@ -259,7 +261,10 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
           setOtherCollapsed(!allCollapsed);
         },
       },
-    ], [
+    ], shelf ? [
+      { label: "No colour", swatch: null, checked: !shelfColor(shelf), run: () => editShelves(updateShelf(shelves, shelf.id, { color: null })) },
+      ...SHELF_COLORS.map((c) => ({ label: c.label, swatch: c.value, checked: shelf.color === c.id, run: () => editShelves(updateShelf(shelves, shelf.id, { color: c.id })) })),
+    ] : [], [
       !!shelf && { label: "Rename", run: () => setRenamingShelf(shelf.id) },
       !!shelf && index > 0 && { label: "Move up", run: () => editShelves(reorderShelf(shelves, shelf.id, shelves[index - 1].id)) },
       !!shelf && index < shelves.length - 1 && { label: "Move down", run: () => editShelves(reorderShelf(shelves, shelf.id, shelves[index + 2]?.id ?? null)) },
