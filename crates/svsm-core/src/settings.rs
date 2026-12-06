@@ -314,10 +314,8 @@ impl Settings {
         Ok(())
     }
 
-    /// Creates a new profile and switches to it. With `copy_from`, it starts with that
-    /// profile's folders, game version and shortcut (a duplicate); otherwise with auto-detected
-    /// folders.
-    pub fn create_profile(&mut self, name: &str, copy_from: Option<&str>) -> Result<(), String> {
+    /// Creates a new profile from `template` (its name is replaced) and switches to it.
+    pub fn create_profile(&mut self, name: &str, template: Profile) -> Result<(), String> {
         let name = name.trim();
         if name.is_empty() {
             return Err("Give the profile a name.".into());
@@ -326,13 +324,16 @@ impl Settings {
         if self.profiles.iter().any(|p| p.name.eq_ignore_ascii_case(name)) {
             return Err(format!("There's already a profile called \"{name}\"."));
         }
-        let mut profile = match copy_from {
-            Some(source) => self.profiles.iter().find(|p| p.name == source).cloned().ok_or("That profile doesn't exist.")?,
-            None => Profile::default(),
-        };
-        profile.name = name.to_string();
-        self.profiles.push(profile);
+        self.profiles.push(Profile { name: name.to_string(), ..template });
         self.switch_profile(name)
+    }
+
+    /// A stored copy of a profile (the active one included, with its current values).
+    pub fn profile(&self, name: &str) -> Option<Profile> {
+        if name == self.active_profile {
+            return Some(self.current_profile());
+        }
+        self.profiles.iter().find(|p| p.name == name).cloned()
     }
 
     pub fn rename_profile(&mut self, old: &str, new: &str) -> Result<(), String> {
@@ -549,12 +550,13 @@ mod profile_tests {
     #[test]
     fn creating_and_duplicating_profiles() {
         let mut s = Settings { data_directory: Some("D:/vs".into()), ..Default::default() };
-        s.create_profile("Copy", Some("Default")).unwrap();
+        let copy = s.profile("Default").unwrap();
+        s.create_profile("Copy", copy).unwrap();
         assert_eq!((s.active_profile.as_str(), s.data_directory.as_deref()), ("Copy", Some("D:/vs")));
-        assert!(s.create_profile("copy", None).is_err());
-        assert!(s.create_profile("Nope", Some("Missing")).is_err());
-        s.create_profile("Fresh", None).unwrap();
-        assert_eq!((s.active_profile.as_str(), s.data_directory.as_deref()), ("Fresh", None));
+        assert!(s.create_profile("copy", Profile::default()).is_err());
+        assert!(s.profile("Missing").is_none());
+        s.create_profile("Fresh", Profile { data_directory: Some("D:/fresh".into()), ..Default::default() }).unwrap();
+        assert_eq!((s.active_profile.as_str(), s.data_directory.as_deref()), ("Fresh", Some("D:/fresh")));
         assert_eq!(s.profile_names(), ["Default", "Copy", "Fresh"]);
     }
 }

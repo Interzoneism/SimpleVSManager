@@ -445,6 +445,22 @@ fn data_backups_configs_and_profiles() {
     let env = run(crate::m5_commands::change_profile(state.clone(), crate::m5_commands::ProfileChange::Switch { name: "Default".into() })).unwrap();
     assert_eq!(env.settings.data_directory.as_deref(), Some(ours.as_str()));
     assert!(run(crate::m5_commands::change_profile(state.clone(), crate::m5_commands::ProfileChange::Delete { name: "Default".into() })).is_err());
+
+    // A new profile gets its own empty data folder beside ours, and the same game folder.
+    use crate::m5_commands::{NewProfileFolders, ProfileChange};
+    let game = state.environment().game_dir.map(|g| g.path);
+    let folders = || NewProfileFolders::Folders { game_directory: None, data_directory: None };
+    let env = run(crate::m5_commands::change_profile(state.clone(), ProfileChange::Create { name: "Survival 1.21".into(), folders: folders() })).unwrap();
+    let new_data = env.settings.data_directory.clone().unwrap();
+    assert_eq!(Path::new(&new_data).parent(), Path::new(&ours).parent());
+    assert!(new_data.ends_with("VintagestoryData-Survival 1.21") && Path::new(&new_data).join("Mods").is_dir());
+    assert_eq!(env.settings.game_directory, game);
+    // A taken name makes no folder.
+    assert!(run(crate::m5_commands::change_profile(state.clone(), ProfileChange::Create { name: "survival 1.21".into(), folders: folders() })).is_err());
+    assert!(!Path::new(&format!("{new_data} 2")).exists());
+    // A duplicate shares the folders.
+    let env = run(crate::m5_commands::change_profile(state.clone(), ProfileChange::Create { name: "Copy".into(), folders: NewProfileFolders::Copy { profile: "Survival 1.21".into() } })).unwrap();
+    assert_eq!(env.settings.data_directory.as_deref(), Some(new_data.as_str()));
 }
 
 fn zip_mod_with_deps(path: &Path, id: &str, version: &str, deps: &str) {

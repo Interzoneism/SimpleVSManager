@@ -228,14 +228,56 @@ pub async fn save_mod_config(state: State<'_, AppState>, relative_path: String, 
 #[serde(tag = "action")]
 pub enum ProfileChange {
     Switch { name: String },
-    /// A new profile, switched to; `copy_from` duplicates that profile's folders.
-    Create {
-        name: String,
-        #[serde(rename = "copyFrom")]
-        copy_from: Option<String>,
-    },
+    /// A new profile, switched to.
+    Create { name: String, folders: NewProfileFolders },
     Rename { from: String, to: String },
     Delete { name: String },
+}
+
+/// Where a new profile's folders come from.
+#[derive(Debug, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+#[serde(tag = "kind")]
+pub enum NewProfileFolders {
+    /// A game folder (`None` = the active profile's) and a data folder (`None` = a new, empty
+    /// one named after the profile, beside the active data folder).
+    Folders {
+        #[serde(rename = "gameDirectory")]
+        game_directory: Option<String>,
+        #[serde(rename = "dataDirectory")]
+        data_directory: Option<String>,
+    },
+    /// Every folder and setting of another profile.
+    Copy { profile: String },
+}
+
+/// Game version of each profile's game folder, by profile name. `None` when the folder is
+/// left to auto-detection (other than for the active profile) or has no readable game.
+#[tauri::command]
+#[specta::specta]
+pub async fn profile_game_versions(state: State<'_, AppState>) -> AppResult<std::collections::BTreeMap<String, Option<String>>> {
+    let env = state.environment();
+    let mut out = std::collections::BTreeMap::new();
+    for p in &env.settings.profiles {
+        if p.name != env.settings.active_profile {
+            out.insert(p.name.clone(), p.game_directory.as_deref().and_then(|d| svsm_core::game_version::detect_game_version(Path::new(d))));
+        }
+    }
+    out.insert(env.settings.active_profile.clone(), env.game_version.clone());
+    Ok(out)
+}
+
+/// `<parent of base>/VintagestoryData-<name>`, with a number added if that is taken.
+fn new_data_folder(base: &Path, name: &str) -> PathBuf {
+    let parent = base.parent().unwrap_or(base);
+    let stem = format!("VintagestoryData-{}", svsm_core::moddb::cache::sanitize_file_name(name, "Profile"));
+    let mut dir = parent.join(&stem);
+    let mut n = 2;
+    while dir.exists() {
+        dir = parent.join(format!("{stem} {n}"));
+        n += 1;
+    }
+    dir
 }
 
 /// Switches, creates (or duplicates), renames or deletes a game profile.
@@ -243,10 +285,48 @@ pub enum ProfileChange {
 #[specta::specta]
 pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -> AppResult<DetectedEnvironment> {
     let mut problem = None;
+    // A new profile's data folder is made before the settings change, so a failure leaves nothing half done.
+    let mut template = None;
+    if let ProfileChange::Create { name, folders } = &change {
+        let env = state.environment();
+        let name = name.trim();
+        let taken = name.is_empty() || env.settings.profile_names().iter().any(|n| n.eq_ignore_ascii_case(name));
+        // Folders the active profile resolved to (auto-detected or from 2.x), so a new profile
+        // keeps pointing at them instead of detecting again.
+        let active_game = env.game_dir.as_ref().map(|d| d.path.clone());
+        let active_data = env.data_dir.as_ref().map(|d| d.path.clone());
+        template = Some(if taken {
+            // Let create_profile report the problem without making a folder.
+            svsm_core::settings::Profile::default()
+        } else {
+            match folders {
+                NewProfileFolders::Copy { profile } => {
+                    let mut p = env.settings.profile(profile).ok_or_else(|| AppError::msg("That profile doesn't exist."))?;
+                    if *profile == env.settings.active_profile {
+                        p.game_directory = p.game_directory.or(active_game);
+                        p.data_directory = p.data_directory.or(active_data);
+                    }
+                    p
+                }
+                NewProfileFolders::Folders { game_directory, data_directory } => {
+                    let data = match data_directory {
+                        Some(d) => d.clone(),
+                        None => {
+                            let base = active_data.map(PathBuf::from).ok_or_else(|| AppError::msg("Set the current data folder first, so the new one can go beside it."))?;
+                            let dir = new_data_folder(&base, name);
+                            std::fs::create_dir_all(dir.join("Mods")).map_err(|e| AppError::msg(format!("Couldn't create {}: {e}", dir.display())))?;
+                            dir.to_string_lossy().into_owned()
+                        }
+                    };
+                    svsm_core::settings::Profile { game_directory: game_directory.clone().or(active_game), data_directory: Some(data), ..Default::default() }
+                }
+            }
+        });
+    }
     let env = state.update_settings(|s| {
         let r = match &change {
             ProfileChange::Switch { name } => s.switch_profile(name),
-            ProfileChange::Create { name, copy_from } => s.create_profile(name, copy_from.as_deref()),
+            ProfileChange::Create { name, .. } => s.create_profile(name, template.take().unwrap_or_default()),
             ProfileChange::Rename { from, to } => s.rename_profile(from, to),
             ProfileChange::Delete { name } => s.delete_profile(name),
         };

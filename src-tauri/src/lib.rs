@@ -105,6 +105,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             m5_commands::read_mod_config,
             m5_commands::save_mod_config,
             m5_commands::change_profile,
+            m5_commands::profile_game_versions,
             m5_commands::update_more_preferences,
             cloud_commands::answer_play_sessions,
             world_commands::list_worlds,

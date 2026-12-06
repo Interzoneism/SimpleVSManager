@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import type { DetectedEnvironment } from "../../bindings";
-import { useChangeProfile, useSetDataDirectory, useSetGameDirectory } from "../../api";
+import { useChangeProfile, useProfileGameVersions, useSetDataDirectory, useSetGameDirectory } from "../../api";
 import { Modal } from "../modlists/Modal";
 import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
@@ -23,8 +23,14 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
   const names = profileNames(env);
   const busy = change.isPending || setGame.isPending || setData.isPending;
   const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
+  const versions = useProfileGameVersions(env).data ?? {};
   const [newName, setNewName] = useState("");
-  const [copyFrom, setCopyFrom] = useState("");
+  /** Duplicating this profile instead of picking folders. */
+  const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  /** null = the active profile's game folder. */
+  const [newGame, setNewGame] = useState<string | null>(null);
+  /** null = a new, empty data folder. */
+  const [newData, setNewData] = useState<string | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
 
   const pick = async (title: string, current: string | undefined, apply: (p: string) => void) => {
@@ -39,13 +45,22 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
     requestAnimationFrame(() => nameInput.current?.select());
   };
 
+  const resetNew = () => {
+    setNewName("");
+    setCopyFrom(null);
+    setNewGame(null);
+    setNewData(null);
+  };
+
   const create = () =>
-    change.mutate({ action: "create", name: newName, copyFrom: copyFrom || null }, {
-      onSuccess: () => {
-        setNewName("");
-        setCopyFrom("");
+    change.mutate(
+      {
+        action: "create",
+        name: newName,
+        folders: copyFrom ? { kind: "copy", profile: copyFrom } : { kind: "folders", gameDirectory: newGame, dataDirectory: newData },
       },
-    });
+      { onSuccess: resetNew },
+    );
 
   const remove = async (name: string) => {
     const ok = await ask(`Delete the profile "${name}"?\n\nOnly the profile is removed. Its game and data folders stay as they are.`, {
@@ -66,8 +81,9 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
   return (
     <Modal title="Game profiles" onClose={onClose} busy={busy}>
       <p className="muted small profiles-intro">
-        Each profile has its own game folder, data folder and game version, for keeping separate Vintage Story installs apart.
-        To switch between sets of mods in one install, use Modlists instead.
+        A profile is one Vintage Story setup: a game folder, which decides the game version, and a data folder with its own mods,
+        worlds and settings. Use profiles to keep different game versions apart. To swap mods in one install use Modlists, and
+        to tie mods to a world use Worlds.
       </p>
       <ul className="profile-list" aria-label="Profiles">
         {names.map((name) => {
@@ -106,6 +122,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
                   <div className="profile-name">
                     <span className={active ? "profile-dot" : "profile-dot inactive"} aria-hidden="true" />
                     <strong>{name}</strong>
+                    {versions[name] && <span className="muted small">Vintage Story {versions[name]}</span>}
                     {active && <span className="badge">Active</span>}
                   </div>
                 )}
@@ -169,12 +186,35 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
         <h3>New profile</h3>
         <div className="profile-create-row">
           <input ref={nameInput} type="text" placeholder="Profile name" aria-label="New profile name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-          <select aria-label="Folders for the new profile" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
-            <option value="">Find folders automatically</option>
-            {names.map((n) => <option key={n} value={n}>Copy folders from {n}</option>)}
-          </select>
           <button type="submit" className="primary" disabled={!newName.trim() || busy}><Icon name="plus" />Create and switch</button>
         </div>
+        {copyFrom ? (
+          <p className="muted small profile-create-note">
+            A copy of {copyFrom}, using the same game and data folders.{" "}
+            <button type="button" className="link-button small" onClick={() => setCopyFrom(null)}>Pick folders instead</button>
+          </p>
+        ) : (
+          <dl className="profile-folders profile-create-folders">
+            <dt>Game folder</dt>
+            <dd>
+              <span className="profile-path" title={newGame ?? env.gameDir?.path}>
+                {newGame ?? `Same as now${env.gameVersion ? ` (Vintage Story ${env.gameVersion})` : ""}`}
+              </span>
+              <button type="button" className="link-button small" onClick={() => pick("Choose the game folder for the new profile", newGame ?? env.gameDir?.path, setNewGame)}>
+                Choose…
+              </button>
+              {newGame && <button type="button" className="link-button small" onClick={() => setNewGame(null)}>Use the current one</button>}
+            </dd>
+            <dt>Data folder</dt>
+            <dd>
+              <span className="profile-path" title={newData ?? undefined}>{newData ?? "A new, empty folder named after the profile"}</span>
+              <button type="button" className="link-button small" onClick={() => pick("Choose the data folder for the new profile", newData ?? env.dataDir?.path, setNewData)}>
+                Choose…
+              </button>
+              {newData && <button type="button" className="link-button small" onClick={() => setNewData(null)}>Make a new one</button>}
+            </dd>
+          </dl>
+        )}
       </form>
       <div className="modal-actions">
         <span className="header-spacer" />
