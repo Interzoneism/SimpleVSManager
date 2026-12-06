@@ -32,6 +32,9 @@ base64 = "0.23.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 uuid = { version = "1.26.1", features = ["v4"] }
 sha2 = "0.10"
+md-5 = "0.10"
+tar = "0.4"
+flate2 = "1"
 serde_norway = "0.9.42"
 sysinfo = { version = "0.36.1", default-features = false, features = ["system"] }
 

@@ -785,6 +785,30 @@ async profileGameVersions() : Promise<Result<Partial<{ [key in string]: string |
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Game versions that can be downloaded for a new profile. Empty on Windows, where the official
+ * installer can't put a second version beside the first.
+ */
+async installableGameVersions() : Promise<Result<GameDownload[], AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("installable_game_versions") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Downloads and unpacks a game version into `<manager folder>/Game Versions/<version>` (or
+ * reuses it if it is already there) and returns its game folder. Emits `GameInstallProgress`.
+ */
+async installGameVersion(version: string) : Promise<Result<string, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("install_game_version", { version }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updateMorePreferences(patch: MorePreferences) : Promise<Result<DetectedEnvironment, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_more_preferences", { patch }) };
@@ -971,6 +995,7 @@ async setInstallLinkHandler(enabled: boolean) : Promise<Result<DetectedEnvironme
 
 export const events = __makeEvents__<{
 backupProgress: BackupProgress,
+gameInstallProgress: GameInstallProgress,
 installLinkReceived: InstallLinkReceived,
 launchProgress: LaunchProgress,
 modlistProgress: ModlistProgress,
@@ -978,6 +1003,7 @@ modsChanged: ModsChanged,
 updateProgress: UpdateProgress
 }>({
 backupProgress: "backup-progress",
+gameInstallProgress: "game-install-progress",
 installLinkReceived: "install-link-received",
 launchProgress: "launch-progress",
 modlistProgress: "modlist-progress",
@@ -1242,6 +1268,26 @@ folder: string }
 export type EditPublishedRequest = { registryId: string; edit: DetailsEdit }
 export type ExportFormat = "json" | "pdf"
 export type FlagChange = { modIds: string[]; on: boolean }
+/**
+ * One downloadable game version for this computer.
+ */
+export type GameDownload = { version: string; 
+/**
+ * A pre-release (from `unstable.json`).
+ */
+prerelease: boolean; filename: string; 
+/**
+ * As the server writes it, such as "590.5 MB".
+ */
+size: string; md5: string; url: string }
+/**
+ * Progress of downloading and unpacking a game version for a new profile.
+ */
+export type GameInstallProgress = { 
+/**
+ * `None` while unpacking (no percentage).
+ */
+percent: number | null; label: string }
 export type GroupConflict = { modId: string; choices: ConflictChoice[]; 
 /**
  * Reference of the member whose entry is used.

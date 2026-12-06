@@ -1473,3 +1473,5 @@ button.details-section-toggle:hover:not(:disabled) { background: transparent; co
 .details-section-toggle > .ui-icon { color: var(--palette-grey); flex: none; }
 .profile-create-folders { margin-left: 0; margin-top: 8px; }
 .profile-create-note { margin: 8px 0 0; }
+.profile-install-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+.profile-install-progress progress { width: 100%; }
