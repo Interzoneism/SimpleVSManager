@@ -1,7 +1,7 @@
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
-  useInstallManagerUpdate, useManagerWhatsNew, useOpenUrl } from "./api";
+  useInstallManagerUpdate } from "./api";
 import { BuilderToggle } from "./features/browser/ModlistBuilder";
 import { ModBrowser } from "./features/browser/ModBrowser";
 import { SetupOverview } from "./features/setup/SetupOverview";
@@ -13,7 +13,7 @@ import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
 import { InstallLinkDialogs } from "./features/installLinks/InstallLinkDialog";
-import { CurrentReleaseNotesDialog, ManagerChangelogDialog } from "./features/help/ManagerChangelog";
+import { CurrentReleaseNotesDialog, ManagerUpdateDialog } from "./features/help/ManagerChangelog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
 import { ProfilesDialog } from "./features/profiles/ProfilesDialog";
 import { Icon, type IconName } from "./components/Icon";
@@ -94,17 +94,16 @@ export default function App() {
   const shownPrimary = primaryTabs.filter((t) => !hidden.has(t));
   const shownSecondary = secondaryTabs.filter((t) => !hidden.has(t));
   const managerUpdate = useManagerUpdate();
-  const openUrl = useOpenUrl();
   const [droppedFile, setDroppedFile] = useState<string | null>(null);
   const clearDropped = useCallback(() => setDroppedFile(null), []);
   // A new object each time, so asking for the same mod again still selects its file.
   const [configMod, setConfigMod] = useState<{ modId: string } | null>(null);
   const [help, setHelp] = useState(false);
   const [profilesOpen, setProfilesOpen] = useState(false);
-  // The manager's changelog: once after it updated itself, or from Help's "What's new".
-  const whatsNew = useManagerWhatsNew();
-  const [whatsNewClosed, setWhatsNewClosed] = useState(false);
+  // Help's "What's new": the running version's release notes.
   const [releaseNotes, setReleaseNotes] = useState(false);
+  // The update offer with the notes of every version up to the new one.
+  const [updateDialog, setUpdateDialog] = useState(false);
   const editConfig = useCallback((modId: string) => {
     setConfigMod({ modId });
     setTab("configs");
@@ -162,29 +161,27 @@ export default function App() {
     return () => applied.forEach((k) => root.style.removeProperty(k));
   }, [theme, palette]);
   useErrorToast(launch.error, { title: "Couldn't launch Vintage Story" });
-  // A new manager version: shown once per run, until closed. "Update and restart" downloads
-  // it, checks its signature and restarts; otherwise the release page has the downloads.
+  // A new manager version: a toast, once per run, until closed. "See what's new" opens the
+  // notes of every version since the running one, with "Update and restart" (downloads it,
+  // checks its signature and restarts) or, where it can't update itself, the download page.
   const update = managerUpdate.data;
   const installUpdate = useInstallManagerUpdate();
   useErrorToast(installUpdate.error, { title: "Couldn't update Simple VS Manager" });
+  const startUpdate = () => {
+    if (!update) return;
+    setUpdateDialog(false);
+    toast.info(`Downloading Simple VS Manager ${update.version}. It restarts when done.`, { id: "manager-update", title: "Updating", duration: null });
+    installUpdate.mutate();
+  };
   useEffect(() => {
     if (!update) return;
-    const action = update.canInstall
-      ? {
-          label: "Update and restart",
-          icon: "download" as const,
-          onClick: () => {
-            toast.info(`Downloading Simple VS Manager ${update.version}. It restarts when done.`, { id: "manager-update", title: "Updating", duration: null });
-            installUpdate.mutate();
-          },
-        }
-      : update.pageUrl
-        ? { label: "Open the download page", icon: "external" as const, onClick: () => openUrl.mutate(update.pageUrl!) }
-        : undefined;
-    toast.info(`Simple VS Manager ${update.version} is available.`, { id: "manager-update", title: "Update available", duration: null, action });
-    // The mutations are fresh objects each render; the toast only needs to appear when the update does.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [update?.version, update?.pageUrl, update?.canInstall]);
+    toast.info(`Simple VS Manager ${update.version} is available.`, {
+      id: "manager-update",
+      title: "Update available",
+      duration: null,
+      action: { label: "See what's new", icon: "info", onClick: () => setUpdateDialog(true) },
+    });
+  }, [update?.version]);
   const shortcut = env.data?.settings.customShortcutPath;
   const canLaunch = !!shortcut || (!!env.data?.gameExecutable && dataReady);
 
@@ -223,6 +220,11 @@ export default function App() {
             <Icon name="sidebar" />
           </button>
           <div className="header-spacer" />
+          {update && !installUpdate.isPending && (
+            <button type="button" className="badge-button update-badge" title={`Simple VS Manager ${update.version} is available`} onClick={() => setUpdateDialog(true)}>
+              <Icon name="download" size={13} />Update {update.version}
+            </button>
+          )}
           {env.data?.settings.offlineMode && (
             <button type="button" className="badge-button" title="Offline mode" onClick={() => setTab("settings")}>
               <Icon name="offline" size={13} />Offline
@@ -310,8 +312,8 @@ export default function App() {
         setHelp(false);
         setReleaseNotes(true);
       }} />}
-      {whatsNew.data && !whatsNewClosed && !locked && (
-        <ManagerChangelogDialog log={whatsNew.data} onClose={() => setWhatsNewClosed(true)} />
+      {update && updateDialog && !locked && (
+        <ManagerUpdateDialog update={update} current={appInfo.data?.version} onInstall={startUpdate} onClose={() => setUpdateDialog(false)} />
       )}
       {releaseNotes && <CurrentReleaseNotesDialog version={appInfo.data?.version} onClose={() => setReleaseNotes(false)} />}
       {launchProgress.progress && <LaunchDialog progress={launchProgress.progress} backupPercent={launchProgress.backupPercent} />}

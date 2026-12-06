@@ -45,7 +45,6 @@ const env: DetectedEnvironment = {
     handleInstallLinks: true,
     modShelves: [],
     configLinks: {},
-    lastRunVersion: null,
   },
   managerDir: { path: "/home/me/.local/share/simple-vs-manager", source: "default", exists: false },
   dataDir: { path: "/chosen", source: "userSetting", exists: true },
