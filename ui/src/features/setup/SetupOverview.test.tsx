@@ -42,6 +42,7 @@ const env: DetectedEnvironment = {
     legacyM5Imported: true,
     customShortcutPath: null,
     legacyShortcutImported: true,
+    configLinks: {},
     lastRunVersion: null,
   },
   managerDir: { path: "/home/me/.local/share/simple-vs-manager", source: "default", exists: false },
