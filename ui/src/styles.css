@@ -37,7 +37,7 @@ button.primary:disabled { background: var(--palette-interactive-disabled-surface
 button.danger { color: var(--palette-error); }
 button.danger:hover:not(:disabled) { border-color: var(--palette-error); }
 button:is(.icon-button, .nav-button, .sort-button, .mod-name-button, .link-button, .section-toggle, .btn-quiet, .cfg-section-toggle, .switch, .offline-indicator, .db-card, .report-choice),
-.context-menu button, .menu-bar button, .library-status button { box-shadow: none; }
+.context-menu button, .library-status button { box-shadow: none; }
 button.icon-button { padding: 6px; background: transparent; border-color: transparent; }
 
 input[type="search"], select {
@@ -99,7 +99,6 @@ input::placeholder { color: var(--palette-grey); opacity: 1; }
   overflow-wrap: anywhere;
 }
 .context-menu button:focus-visible { outline-offset: -2px; background: var(--palette-base-surface-hover-glow); }
-.context-menu kbd { margin-left: auto; padding-left: 12px; color: var(--palette-grey); font: inherit; white-space: nowrap; }
 .context-menu button:disabled { opacity: .65; }
 .context-menu-swatches { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 10px; min-width: 270px; }
 .context-menu button.menu-swatch {
@@ -179,9 +178,6 @@ button.nav-button {
   background: var(--header-surface);
   box-shadow: var(--material-bevel);
 }
-.menu-bar { display: flex; align-items: center; gap: 4px; flex: none; }
-.menu-bar button { padding: 4px 8px; border-color: transparent; background: transparent; }
-.menu-bar button[aria-expanded="true"] { border-color: var(--border); background: var(--selection); }
 .header-spacer { flex: 1; }
 .sidebar-toggle { color: var(--palette-grey); }
 .header-versions { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
@@ -207,6 +203,16 @@ button.nav-button {
   background: var(--surface);
 }
 .setup-empty h2, .setup-empty p { margin: 0; }
+.empty-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--palette-interactive-surface);
+  color: var(--accent);
+}
 .notice { background: var(--surface); border-left: 3px solid var(--accent); padding: 8px 10px; margin: 0 0 8px; }
 .notice.error-text { border-left-color: var(--palette-error); }
 
@@ -396,7 +402,8 @@ button.nav-button {
 .rows-large .mod-title { font-size: 16px; }
 .rows-large .mod-id, .rows-medium .mod-id { font-size: 12px; }
 .row-size button { min-width: 30px; padding: 4px 8px; }
-.details-icon.placeholder {
+.mod-icon.placeholder { font-size: calc(var(--mod-icon-size, 32px) * 0.45); }
+.mod-icon.placeholder, .details-icon.placeholder {
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--palette-interactive-surface); color: var(--palette-grey); font-weight: 600;
 }
@@ -511,6 +518,8 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
 .mod-card.selected { border-color: var(--accent); background: var(--selection); }
+.card-logo { width: min(104px, 33%); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); flex: none; background: var(--palette-interactive-surface); }
+.card-logo.placeholder { display: inline-flex; align-items: center; justify-content: center; font-size: 38px; color: var(--palette-grey); }
 .card-body { display: flex; flex-direction: column; flex: 1; align-self: stretch; min-width: 0; gap: 4px; }
 .card-body > .muted { margin: 0; }
 .card-title, .card-summary { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -533,6 +542,8 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
    on under the (see-through) text panel instead of being shrunk. */
 .db-card-thumb { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; flex: none; background: var(--palette-interactive-surface); }
 .db-card-thumb img { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
+.db-card-thumb.placeholder { display: flex; align-items: center; justify-content: center; }
+.db-card-thumb.placeholder span { font-size: 64px; font-weight: 600; color: var(--palette-grey); opacity: 0.7; }
 .db-card-badges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 5px; pointer-events: none; }
 .db-card-badge {
   padding: 1px 8px; border-radius: var(--radius); font-size: 11.5px; font-weight: 600; line-height: 1.6;
@@ -635,17 +646,17 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 /* content-visibility clips to the card, so draw the focus ring inside it. */
 .modlist-card:focus-visible { outline-offset: -2px; }
 .modlist-card { width: 100%; flex-direction: column; align-items: stretch; gap: 10px; min-height: 0; }
-.modlist-card-icon-slot { width: 24px; height: 24px; flex: none; }
 .modlist-card-icon {
   display: grid;
   place-items: center;
-  height: 100%;
-  border-radius: var(--radius);
+  width: 76px;
+  height: 76px;
+  align-self: flex-start;
   color: var(--accent);
   background: var(--selection);
 }
-.modlist-card-icon .nerd-icon { font-size: 15px; }
-.modlist-card-icon .ui-icon { width: 14px; height: 14px; }
+.modlist-card-icon .nerd-icon { font-size: 38px; }
+.modlist-card-icon .ui-icon { width: 34px; height: 34px; }
 .modlist-card-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .modlist-card-badges .badge { margin: 0; }
 .quick-switch-option {
@@ -807,9 +818,9 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .help { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 24px 8px; text-align: center; min-width: 320px; }
 .help p { margin: 0; max-width: 340px; }
-.help p.help-topics { margin-block: 12px; }
-.help-topics ul { display: grid; gap: 8px; padding-left: 20px; }
-.help-log { margin-top: 12px; }
+.help-discord { width: 88px; height: 88px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: #5865f2; color: #fff; border: 0; }
+.help-discord:hover:not(:disabled) { background: #4752c4; color: #fff; }
+.help p.help-log { margin-top: 12px; }
 .manager-changelog { max-height: min(60vh, 520px); overflow-y: auto; min-width: min(560px, 80vw); max-width: 640px; padding-right: 6px; }
 .manager-changelog section + section { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 6px; }
 .manager-changelog h3 { margin: 6px 0 4px; font-size: 15px; color: var(--palette-white); }
@@ -839,8 +850,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 
 @media (max-width: 900px) {
   .app-header { gap: 8px; }
-  .app-header .menu-bar { gap: 0; }
-  .app-header .menu-bar button { padding-inline: 8px; }
   .app-header .launch-button { padding-inline: 8px; }
   .app-header .launch-button span { display: none; }
 }
@@ -858,7 +867,6 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 
 @media (max-width: 780px) {
   .app-header .offline-indicator span { display: none; }
-  .app-header .menu-bar button { padding-inline: 4px; }
 }
 
 @media (max-width: 700px) {
@@ -898,8 +906,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 
 .modlist-card-lines { display: flex; flex-direction: column; gap: 4px; color: var(--palette-text-secondary, var(--palette-grey)); }
 .modlist-card-lines > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modlist-card-foot { min-width: 0; }
-.modlist-card:has(.modlist-card-icon-slot) .modlist-card-foot { padding-left: 32px; }
+.modlist-card-foot { display: flex; align-items: center; gap: 12px; min-height: 76px; min-width: 0; }
 .modlist-card-grid .modlist-card { gap: 8px; padding: 12px; }
 .modlist-card-foot-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .modlist-card-foot-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; white-space: nowrap; }

@@ -306,7 +306,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
       </form>
       <div className="modal-actions">
         <span className="header-spacer" />
-        <button type="button" onClick={onClose} disabled={busy}>Close</button>
+        <button type="button" onClick={onClose} disabled={busy}><Icon name="close" />Close</button>
       </div>
     </Modal>
   );

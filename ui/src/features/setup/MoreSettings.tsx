@@ -25,12 +25,13 @@ export function ProfileSettings({ env }: { env: DetectedEnvironment }) {
   return (
     <section className="settings-section" aria-labelledby="profiles-heading">
       <h2 id="profiles-heading">Game profiles</h2>
+      <p className="muted small">Each profile has its own game folder, data folder and game version.</p>
       <div className="setting-row">
         <span>
           Active: <strong>{env.settings.activeProfile}</strong>
           {count > 1 && <span className="muted"> ({count} profiles)</span>}
         </span>
-        <button type="button" onClick={() => setOpen(true)}>Switch or manage profiles…</button>
+        <button type="button" onClick={() => setOpen(true)}><Icon name="swap" />Switch or manage profiles…</button>
       </div>
       {open && <ProfilesDialog env={env} onClose={() => setOpen(false)} />}
     </section>
@@ -66,6 +67,7 @@ export function BackupSettings({ env, os }: { env: DetectedEnvironment; os: stri
   return (
     <section className="settings-section" aria-labelledby="backups-heading">
       <h2 id="backups-heading">Data folder backups</h2>
+      <p className="muted small">Worlds, settings, mods and configs.</p>
       <label className="checkbox-row">
         <input type="checkbox" checked={s.autoDataBackups} disabled={prefs.isPending} onChange={(e) => prefs.mutate({ autoDataBackups: e.target.checked })} />
         Back up before every launch
@@ -80,8 +82,8 @@ export function BackupSettings({ env, os }: { env: DetectedEnvironment; os: stri
       <div className="setting-row">
         <span>Location</span>
         <code className="path small">{list.data?.location ?? "…"}</code>
-        <button type="button" onClick={() => void pickLocation()}>Change…</button>
-        {s.dataBackupLocation && <button type="button" onClick={() => prefs.mutate({ dataBackupLocation: "" })}>Use default</button>}
+        <button type="button" onClick={() => void pickLocation()}><Icon name="edit" />Change…</button>
+        {s.dataBackupLocation && <button type="button" onClick={() => prefs.mutate({ dataBackupLocation: "" })}><Icon name="reset" />Use default</button>}
       </div>
       <div className="setting-row">
         <button type="button" className="primary" disabled={busy} onClick={() => create.mutate()}><Icon name="backup" />Back up now</button>

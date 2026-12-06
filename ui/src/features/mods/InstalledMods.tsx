@@ -384,7 +384,6 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
               </span>
               <button
                 type="button"
-                data-page-refresh
                 disabled={checking || busy || dbState?.offline}
                 title={dbState?.offline ? "Offline mode is on" : undefined}
                 onClick={() => refreshDb.mutate("force")}

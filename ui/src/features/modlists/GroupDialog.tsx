@@ -3,6 +3,7 @@ import type { ModlistSummary } from "../../bindings";
 import { useSaveModlistGroup } from "../../api";
 import { kindLabel } from "./modlistView";
 import { Modal } from "./Modal";
+import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
 
 interface Props {
@@ -62,7 +63,7 @@ export function GroupDialog({ group, all, initialMembers, onSaved, onClose }: Pr
       </section>
       <div className="modal-actions">
         <span className="header-spacer" />
-        <button type="button" onClick={onClose} disabled={save.isPending}>Cancel</button>
+        <button type="button" onClick={onClose} disabled={save.isPending}><Icon name="close" />Cancel</button>
         <button
           type="button"
           className="primary"
@@ -74,7 +75,7 @@ export function GroupDialog({ group, all, initialMembers, onSaved, onClose }: Pr
             )
           }
         >
-          Save group
+          <Icon name="save" />Save group
         </button>
       </div>
     </Modal>

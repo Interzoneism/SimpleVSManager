@@ -26,7 +26,7 @@ export function modlistCardParts(m: ModlistSummary, slot?: CloudSlotView | null)
     title: m.name,
     icon: m.icon,
     iconColor: m.iconColor,
-    showIconSlot: true,
+    kindIcon: kindIcons[m.kind],
     rows,
     facts,
     date: m.modifiedMs ? formatAgo(m.modifiedMs) : undefined,

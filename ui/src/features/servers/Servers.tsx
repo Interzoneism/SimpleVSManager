@@ -160,7 +160,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
           />
           <button type="button" onClick={() => setDialog({ kind: "edit", server: null })}><Icon name="plus" />Add server</button>
           {view === "public" && (
-            <button type="button" disabled={listed.isFetching} data-page-refresh onClick={() => void listed.refetch()}>
+            <button type="button" disabled={listed.isFetching} onClick={() => void listed.refetch()}>
               <Icon name="refresh" />{listed.isFetching ? "Refreshing…" : "Refresh"}
             </button>
           )}
@@ -183,7 +183,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
         )}
         {shortcut && (
           <p className="notice quiet small">
-            Your launch shortcut opens the main menu. Join the server under Multiplayer.
+            A launch shortcut is set in Settings, so Join opens the game's main menu. Pick the server under Multiplayer there.
           </p>
         )}
         <div className="modlist-scroll">
@@ -192,7 +192,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
               <ModlistSection
                 title="Favorites"
                 count={favorites.length}
-                empty={favorites.length ? undefined : filter.search.trim() ? "No matches." : "No favorites yet."}
+                empty={favorites.length ? undefined : filter.search.trim() ? "No matches." : "No favorites yet. Star a public server, or use Add server for a private one: friends' servers aren't on the public list, so add them by their address."}
               >
                 {favorites.map(savedCard)}
               </ModlistSection>
@@ -210,7 +210,7 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
               {listed.isError && (
                 <div className="notice error-text">
                   {listed.error.message}{" "}
-                  <button type="button" className="link-button" data-page-refresh onClick={() => void listed.refetch()}>Try again</button>
+                  <button type="button" className="link-button" onClick={() => void listed.refetch()}>Try again</button>
                 </div>
               )}
               {publicList && (
@@ -331,6 +331,7 @@ function ServerCard({ title, address, listed, saved, gameVersion, selected, onSe
   return (
     <ModlistCard
       title={title}
+      kindIcon={listed ? "globe" : "lists"}
       rows={rows}
       facts={listed?.gameVersion ? [`VS ${listed.gameVersion}`] : []}
       date={saved?.lastJoinedMs ? `joined ${formatAgo(saved.lastJoinedMs)}` : undefined}
@@ -394,6 +395,7 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
           This server runs Vintage Story {l.gameVersion} and you have {gameVersion}. The game usually refuses to join a server on another version.
         </p>
       )}
+      {l?.whitelisted && <p className="muted small">Whitelisted: only players the server's owner added can join.</p>}
 
       <dl className="details-facts">
         <dt>Address</dt>
@@ -425,7 +427,10 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
           </div>
           {rows.length > 0 ? (
             <>
-              <button type="button" className="link-button small" onClick={onOpenFolder} title="The game downloads server mods on join and stores them here">Open server mods folder</button>
+              <p className="muted small">
+                The game downloads the server's mods when you join and keeps them in their own folder, apart from your own mods.{" "}
+                <button type="button" className="link-button small" onClick={onOpenFolder}>Open that folder</button>
+              </p>
               <ul className="server-mods">
                 {rows.map((r) => (
                   <li key={r.modId} className={`server-mod ${r.state}`}>
@@ -437,13 +442,13 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
               </ul>
             </>
           ) : (
-            <p className="muted small">No mods.</p>
+            <p className="muted small">This server runs the game without mods.</p>
           )}
         </div>
       )}
       {!l && (
         <p className="muted small">
-          Join to see the server's mods.
+          The server's mods aren't known until you join. The game downloads them then, into their own folder.
         </p>
       )}
     </>
@@ -469,9 +474,14 @@ function EditServerDialog({ server, busy, onSave, onClose }: {
           submit();
         }}
       >
+        {!server && (
+          <p className="muted small">
+            For a friend's or other private server, ask the owner for its address (and password, if it has one). The port is only needed when it isn't 42420.
+          </p>
+        )}
         <div className="form-grid">
           <label className="form-label" htmlFor="server-address">Address</label>
-          <input id="server-address" type="text" title="Include the port if it differs from 42420" autoFocus placeholder="play.example.com or 203.0.113.5:42420" value={address} onChange={(e) => setAddress(e.target.value)} />
+          <input id="server-address" type="text" autoFocus placeholder="play.example.com or 203.0.113.5:42420" value={address} onChange={(e) => setAddress(e.target.value)} />
           <label className="form-label" htmlFor="server-name">Name</label>
           <input id="server-name" type="text" placeholder="Optional, such as Friends' server" value={name} onChange={(e) => setName(e.target.value)} />
           <label className="form-label" htmlFor="server-password">Password</label>
@@ -483,7 +493,7 @@ function EditServerDialog({ server, busy, onSave, onClose }: {
         <div className="modal-actions">
           <span className="header-spacer" />
           <button type="button" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="submit" className="primary" disabled={busy || !address.trim()}>{server ? "Save" : "Add server"}</button>
+          <button type="submit" className="primary" disabled={busy || !address.trim()}><Icon name="save" />{server ? "Save" : "Add server"}</button>
         </div>
       </form>
     </Modal>
@@ -517,7 +527,7 @@ function PasswordDialog({ name, password: initial, remember: initialRemember, on
         <div className="modal-actions">
           <span className="header-spacer" />
           <button type="button" onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary">Join</button>
+          <button type="submit" className="primary"><Icon name="play" />Join</button>
         </div>
       </form>
     </Modal>

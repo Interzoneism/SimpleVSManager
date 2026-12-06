@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react";
 import type { InstallLink, UpdateProgress } from "../../bindings";
 import { useInstallLinks, useInstallMod, useModDbDetails, useMods, useUpdateMods, useUpdateProgress } from "../../api";
 import { Modal } from "../modlists/Modal";
+import { Icon } from "../../components/Icon";
 import { toast } from "../../components/Toast";
 import { progressLabel } from "../mods/InstalledMods";
 import { summarizeVersions } from "../mods/UpdateDialog";
@@ -93,14 +94,14 @@ function InstallLinkDialog({ link, enabled, onDone }: { link: InstallLink; enabl
           {release.version} is tagged for {summarizeVersions(release.gameVersions)}, not your target game version.
         </p>
       )}
-      {action && !installed && <p className="muted small">Install missing dependencies from Installed mods.</p>}
+      {action && !installed && <p className="muted small">Its dependencies aren't installed with it. The Installed mods page offers to fix missing ones.</p>}
       {(error || updateFailure) && <p className="error-text small">{error?.message ?? updateFailure}</p>}
       <div className="modal-actions">
         <span className="header-spacer" />
         <button type="button" disabled={busy} onClick={onDone}>{action ? "Cancel" : "Close"}</button>
         {action && (
           <button type="button" className="primary" disabled={busy} onClick={run}>
-            {busy ? (progress ?? "Installing…") : action}
+            <Icon name="download" />{busy ? (progress ?? "Installing…") : action}
           </button>
         )}
       </div>
