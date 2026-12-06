@@ -100,6 +100,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             m5_commands::restore_data_backup::<tauri::Wry>,
             m5_commands::delete_data_backup,
             m5_commands::list_mod_configs,
+            m5_commands::link_mod_config,
             m5_commands::read_mod_config,
             m5_commands::save_mod_config,
             m5_commands::change_profile,

@@ -5,7 +5,7 @@ import { commands } from "../../bindings";
 import { ConfigEditor } from "./ConfigEditor";
 
 vi.mock("../../bindings", () => ({
-  commands: { listModConfigs: vi.fn(), readModConfig: vi.fn(), saveModConfig: vi.fn() },
+  commands: { listModConfigs: vi.fn(), readModConfig: vi.fn(), saveModConfig: vi.fn(), linkModConfig: vi.fn(), listMods: vi.fn() },
 }));
 
 // Like the app (main.tsx): data stays fresh unless a query says otherwise.
@@ -20,8 +20,8 @@ beforeEach(() => {
   vi.mocked(commands.listModConfigs).mockResolvedValue({
     status: "ok",
     data: [
-      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10 },
-      { relativePath: "beta.json", modId: "beta", modName: "Beta", sizeBytes: 10 },
+      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10, linked: false },
+      { relativePath: "beta.json", modId: "beta", modName: "Beta", sizeBytes: 10, linked: false },
     ],
   });
   vi.mocked(commands.readModConfig).mockImplementation(async (relativePath) => ({
@@ -143,8 +143,8 @@ it("shows only installed mods' configs when asked, and remembers the choice", as
   vi.mocked(commands.listModConfigs).mockResolvedValue({
     status: "ok",
     data: [
-      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10 },
-      { relativePath: "leftover.json", modId: null, modName: null, sizeBytes: 10 },
+      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10, linked: false },
+      { relativePath: "leftover.json", modId: null, modName: null, sizeBytes: 10, linked: false },
     ],
   });
   localStorage.removeItem("configs.installedOnly");
@@ -168,7 +168,7 @@ it("looks for new config files each time the page is shown", async () => {
   await screen.findByText("alpha.json");
   vi.mocked(commands.listModConfigs).mockResolvedValue({
     status: "ok",
-    data: [{ relativePath: "new.json", modId: null, modName: null, sizeBytes: 1 }],
+    data: [{ relativePath: "new.json", modId: null, modName: null, sizeBytes: 1, linked: false }],
   });
   rerender(page(null, false));
   rerender(page(null, true));
@@ -182,4 +182,24 @@ it("matches files again when the mod list reloads", async () => {
   act(() => qc.setQueryData(["mods"], { mods: [] }));
   await waitFor(() => expect(commands.listModConfigs).toHaveBeenCalledTimes(2));
   expect(screen.getByText("alpha.json")).toBeInTheDocument(); // the old list stays while it reloads
+});
+
+it("links a config file to the mod the user picks", async () => {
+  const mod = (modId: string, name: string) => ({ modId, name }) as never;
+  vi.mocked(commands.listMods).mockResolvedValue({ status: "ok", data: { mods: [mod("alpha", "Alpha"), mod("gamma", "Gamma")] } as never });
+  vi.mocked(commands.linkModConfig).mockResolvedValue({
+    status: "ok",
+    data: [
+      { relativePath: "alpha.json", modId: "alpha", modName: "Alpha", sizeBytes: 10, linked: false },
+      { relativePath: "beta.json", modId: "gamma", modName: "Gamma", sizeBytes: 10, linked: true },
+    ],
+  });
+  setup();
+  fireEvent.click(await screen.findByText("beta.json"));
+  fireEvent.click(await screen.findByRole("button", { name: /Matched automatically to Beta/ }));
+  fireEvent.click(await screen.findByText("Gamma"));
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
+  await waitFor(() => expect(commands.linkModConfig).toHaveBeenCalledWith("beta.json", { action: "mod", modId: "gamma" }));
+  expect(await screen.findByRole("button", { name: /Linked by you to Gamma/ })).toBeTruthy();
+  expect(screen.getByText(/linked by you/, { selector: ".modlist-row span" })).toBeTruthy();
 });

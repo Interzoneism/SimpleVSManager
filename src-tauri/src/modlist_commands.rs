@@ -153,7 +153,7 @@ pub async fn modlist_save_defaults(state: State<'_, AppState>) -> AppResult<Save
     Ok(SaveDefaults {
         uploader: ClientSettings::load(&data).ok().and_then(|c| c.player_name()),
         game_version: state.environment().game_version,
-        configs: configs::candidates(&data, &mods, &known),
+        configs: configs::candidates(&data, &mods, &known, &state.environment().settings.config_links),
         disabled_mods: disabled_mods(&mods),
     })
 }
