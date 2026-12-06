@@ -786,6 +786,18 @@ async changeProfile(change: ProfileChange) : Promise<Result<DetectedEnvironment,
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Game version of each profile's game folder, by profile name. `None` when the folder is
+ * left to auto-detection (other than for the active profile) or has no readable game.
+ */
+async profileGameVersions() : Promise<Result<Partial<{ [key in string]: string | null }>, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("profile_game_versions") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async updateMorePreferences(patch: MorePreferences) : Promise<Result<DetectedEnvironment, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("update_more_preferences", { patch }) };
@@ -1691,6 +1703,19 @@ export type MorePreferences = { theme: string | null; verboseLogging: boolean | 
  * `""` = back to the default location.
  */
 dataBackupLocation: string | null }
+/**
+ * Where a new profile's folders come from.
+ */
+export type NewProfileFolders = 
+/**
+ * A game folder (`None` = the active profile's) and a data folder (`None` = a new, empty
+ * one named after the profile, beside the active data folder).
+ */
+{ kind: "folders"; gameDirectory: string | null; dataDirectory: string | null } | 
+/**
+ * Every folder and setting of another profile.
+ */
+{ kind: "copy"; profile: string }
 export type OnlineEntry = { entry: RegistryEntry; subscribers: number; subscribed: boolean; 
 /**
  * Published by this player.
@@ -1761,9 +1786,9 @@ modUsageTracking: boolean | null }
 export type Profile = { name: string; gameDirectory: string | null; dataDirectory: string | null; targetGameVersion: string | null; customShortcutPath: string | null }
 export type ProfileChange = { action: "switch"; name: string } | 
 /**
- * A new profile, switched to; `copy_from` duplicates that profile's folders.
+ * A new profile, switched to.
  */
-{ action: "create"; name: string; copyFrom: string | null } | { action: "rename"; from: string; to: string } | { action: "delete"; name: string }
+{ action: "create"; name: string; folders: NewProfileFolders } | { action: "rename"; from: string; to: string } | { action: "delete"; name: string }
 /**
  * One server from the public list.
  */

@@ -815,6 +815,15 @@ export function useSaveModConfig() {
   });
 }
 
+/** Game version of each profile's game folder; refetched whenever the profiles change. */
+export function useProfileGameVersions(env: DetectedEnvironment) {
+  const s = env.settings;
+  return useQuery({
+    queryKey: ["profileGameVersions", s.activeProfile, env.gameVersion, s.profiles.map((p) => `${p.name}|${p.gameDirectory ?? ""}`).join("\n")],
+    queryFn: () => unwrap(commands.profileGameVersions()),
+  });
+}
+
 export const useChangeProfile = () => useEnvironmentMutation<ProfileChange>((c) => commands.changeProfile(c));
 export const useMorePreferences = () =>
   useEnvironmentMutation<Partial<MorePreferences>>((p) =>
