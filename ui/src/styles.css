@@ -129,6 +129,8 @@ input::placeholder { color: var(--palette-grey); opacity: 1; }
 .sidebar-nav { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; padding: 12px 2px 2px; }
 .nav-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .nav-bottom { margin-top: auto; }
+.nav-divider { height: 1px; margin: 8px 8px; background: var(--border); }
+.sidebar-collapsed .nav-divider { margin-inline: 6px; }
 button.nav-button {
   justify-content: flex-start;
   gap: 10px;
