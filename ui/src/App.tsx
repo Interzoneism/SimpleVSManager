@@ -1,4 +1,4 @@
-import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
   useInstallManagerUpdate, useOpenUrl } from "./api";
@@ -16,6 +16,7 @@ import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog"
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
 import { useLayoutPreference } from "./components/SplitWorkspace";
+import { useContextMenu } from "./components/ContextMenu";
 
 // Memoized so a hidden page doesn't re-render whenever the app shell does (tab switches etc.).
 const InstalledModsPage = memo(InstalledMods);
@@ -36,6 +37,21 @@ const pages: Record<Tab, { title: string; icon: IconName }> = {
   configs: { title: "Mod configs", icon: "config" },
   settings: { title: "Settings", icon: "settings" },
 };
+// The sidebar's main tabs, then (after a small gap) the ones that can be hidden from its menu.
+const primaryTabs: Tab[] = ["mods", "browse", "configs"];
+const secondaryTabs: Tab[] = ["modlists", "worlds", "servers"];
+/** Installed mods is always shown; the rest can be hidden by right-clicking the sidebar. */
+const hideableTabs: Tab[] = ["browse", "configs", ...secondaryTabs];
+
+function parseHidden(saved: string): ReadonlySet<Tab> {
+  try {
+    const list: unknown = JSON.parse(saved);
+    if (Array.isArray(list)) return new Set(hideableTabs.filter((t) => list.includes(t)));
+  } catch {
+    // Show every tab when the saved value is unreadable.
+  }
+  return new Set();
+}
 
 export default function App() {
   const appInfo = useAppInfo();
@@ -46,6 +62,34 @@ export default function App() {
   const locked = !!launchProgress.progress;
   const [tab, setTab] = useState<Tab>("mods");
   const [sidebarCollapsed, setSidebarCollapsed] = useLayoutPreference<boolean>("sidebar", false);
+  const [hiddenSaved, setHiddenSaved] = useLayoutPreference<string>("sidebar-hidden-tabs", "[]");
+  const hidden = parseHidden(hiddenSaved);
+  const openMenu = useContextMenu();
+  // The menu stays open while several tabs are toggled, so its actions read the latest values.
+  const latest = useRef({ hiddenSaved, tab });
+  latest.current = { hiddenSaved, tab };
+  const toggleHidden = (value: Tab) => {
+    const next = new Set(parseHidden(latest.current.hiddenSaved));
+    if (next.has(value)) next.delete(value);
+    else next.add(value);
+    const saved = JSON.stringify(hideableTabs.filter((t) => next.has(t)));
+    latest.current.hiddenSaved = saved;
+    setHiddenSaved(saved);
+    // Hiding the open page goes back to Installed mods.
+    if (next.has(value) && latest.current.tab === value) setTab("mods");
+  };
+  const sidebarMenu = (event: ReactMouseEvent<HTMLElement>) =>
+    openMenu(event, "Sidebar tabs", [
+      [...primaryTabs, ...secondaryTabs].map((t) => ({
+        label: pages[t].title,
+        checked: !hidden.has(t),
+        disabled: t === "mods",
+        keepOpen: true,
+        run: () => toggleHidden(t),
+      })),
+    ]);
+  const shownPrimary = primaryTabs.filter((t) => !hidden.has(t));
+  const shownSecondary = secondaryTabs.filter((t) => !hidden.has(t));
   const managerUpdate = useManagerUpdate();
   const openUrl = useOpenUrl();
   const [droppedFile, setDroppedFile] = useState<string | null>(null);
@@ -138,19 +182,16 @@ export default function App() {
 
   return (
     <div className={`app${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
-      <aside className="sidebar" inert={locked}>
+      <aside className="sidebar" inert={locked} onContextMenu={sidebarMenu} title="Right-click to choose which tabs are shown">
         <div className="brand">
           <img src="/manager-icon.png" alt="" className="app-icon" />
           <span className="brand-name">Simple VS Manager</span>
         </div>
         <nav id="app-navigation" className="sidebar-nav" aria-label="Main navigation">
-          <div className="nav-group">
-            <NavButton current={tab} value="mods" onSelect={setTab} />
-            <NavButton current={tab} value="modlists" onSelect={setTab} />
-            <NavButton current={tab} value="worlds" onSelect={setTab} />
-            <NavButton current={tab} value="servers" onSelect={setTab} />
-            <NavButton current={tab} value="browse" onSelect={setTab} />
-            <NavButton current={tab} value="configs" onSelect={setTab} />
+          <div className="nav-group nav-main">
+            {shownPrimary.map((t) => <NavButton key={t} current={tab} value={t} onSelect={setTab} />)}
+            {shownSecondary.length > 0 && <div className="nav-divider" role="separator" />}
+            {shownSecondary.map((t) => <NavButton key={t} current={tab} value={t} onSelect={setTab} />)}
           </div>
           <div className="nav-group nav-bottom">
             <NavButton current={tab} value="settings" onSelect={setTab} />
