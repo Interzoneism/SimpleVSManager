@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { createPortal } from "react-dom";
 import type { BrowseEntry, BrowseQuery, BrowseSort, CardReports, SuggestBasis } from "../../bindings";
 import {
   defaultBrowseQuery,
@@ -21,7 +20,7 @@ import { SplitWorkspace } from "../../components/SplitWorkspace";
 import { pointIn, usePointerDrag } from "../../components/pointerDrag";
 import { recall, remember, useRememberedScroll } from "../../lib/pageMemory";
 import { builder, entryFromBrowse, useBuilder, type BuilderEntry } from "./builderStore";
-import { ModlistBuilder } from "./ModlistBuilder";
+import { BuilderToggle, ModlistBuilder } from "./ModlistBuilder";
 import { Face, REPORT_OPTIONS, verdictOf } from "../mods/Reports";
 
 const SORTS: { value: BrowseSort; label: string }[] = [
@@ -92,9 +91,6 @@ function useDebounced<T>(value: T, ms: number): T {
 
 /** The "Mod DB" tab: search the whole catalogue and install mods. */
 export function ModBrowser({ enabled }: { enabled: boolean }) {
-  // The list size and age sit next to the page title, which the app shell renders.
-  const [headingInfo, setHeadingInfo] = useState<HTMLElement | null>(null);
-  useEffect(() => setHeadingInfo(document.getElementById("browse-heading-info")), []);
   const env = useEnvironment();
   const offline = !!env.data?.settings.offlineMode;
   // Search, filters and how many cards are shown stay put when you leave the page and come back.
@@ -224,7 +220,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
   }
 
   return (
-    <SplitWorkspace name="browse-builder" widePane className={`browse-page${b.open ? "" : " builder-closed"}`}>
+    <SplitWorkspace name="browse-builder" widePane className="browse-page">
       <div className="installed-main">
         <div className="mods-toolbar wrap">
           <input
@@ -292,10 +288,8 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             <input type="checkbox" checked={query.hideInstalled} onChange={(e) => set("hideInstalled", e.target.checked)} />
             Hide installed
           </label>
-          {page && headingInfo && createPortal(
-            <>{formatCount(page.total)} mods · list from {formatAgo(page.fetchedMs)}</>,
-            headingInfo,
-          )}
+          {page && <span className="muted small browse-list-info">{formatCount(page.total)} mods · list from {formatAgo(page.fetchedMs)}</span>}
+          <BuilderToggle />
           <button
             type="button"
             className="toolbar-end"

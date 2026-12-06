@@ -5,7 +5,7 @@ import {
   coerce, countChanges, humanize, isContainer, JsonNumber, JsonObject, lookup, matchesSearch, newItemLike, parse, sameJson, setAt,
   splitMatches, stepNumber, stringify, type Json, type PathPart,
 } from "./jsonTree";
-import { SplitWorkspace } from "../../components/SplitWorkspace";
+import { CloseDetails, SplitWorkspace } from "../../components/SplitWorkspace";
 import { copyText, useContextMenu } from "../../components/ContextMenu";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/Switch";
@@ -122,13 +122,12 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
           <button type="button" className="link-button small" onClick={() => openFolder.mutate("modConfig")}><Icon name="folder" size={13} />Open the ModConfig folder</button>
         </div>
       </aside>
-      <div className="installed-main config-main">
-        {selected ? (
+      {selected && (
+        <div className="installed-main config-main">
+          <CloseDetails onClose={() => setSelected(null)} />
           <FileEditor key={selected} path={selected} match={list.data?.find((c) => c.relativePath === selected) ?? null} onLink={setLinking} />
-        ) : (
-          <p className="empty-state">Select a config file.</p>
-        )}
-      </div>
+        </div>
+      )}
       {linking && <LinkModDialog file={linking} onClose={() => setLinking(null)} />}
     </SplitWorkspace>
   );

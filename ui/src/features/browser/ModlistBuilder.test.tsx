@@ -5,7 +5,6 @@ import { commands } from "../../bindings";
 import { forgetAll } from "../../lib/pageMemory";
 import { builder, emptyState, getBuilder, isDirty, resetBuilderForTests, signature, type BuilderEntry } from "./builderStore";
 import { ModBrowser } from "./ModBrowser";
-import { BuilderToggle } from "./ModlistBuilder";
 
 // Node's own (disabled) localStorage hides jsdom's: use simple in-memory ones.
 vi.hoisted(() => {
@@ -98,7 +97,6 @@ function renderBrowser() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <BuilderToggle />
       <ModBrowser enabled />
     </QueryClientProvider>,
   );
@@ -227,10 +225,10 @@ test("builder state survives a restart", async () => {
   act(() => resetBuilderForTests());
 });
 
-test("builder starts open with no saved state, then remembers the user's choice", async () => {
+test("builder starts closed with no saved state, then remembers the user's choice", async () => {
   localStorage.removeItem("svsm-builder");
   vi.resetModules();
-  expect((await import("./builderStore")).getBuilder().open).toBe(true);
+  expect((await import("./builderStore")).getBuilder().open).toBe(false);
   localStorage.setItem("svsm-builder", JSON.stringify({ ...emptyState(), open: false }));
   vi.resetModules();
   expect((await import("./builderStore")).getBuilder().open).toBe(false);

@@ -74,7 +74,7 @@ export function SplitWorkspace({ name, side = "right", widePane = false, classNa
   return (
     <div ref={host} className={`installed split-workspace split-${side}${widePane ? " split-wide" : ""}${className ? ` ${className}` : ""}`} style={{ "--pane-width": `${width}px` } as CSSProperties}>
       {leftPane}
-      <div
+      {rightPane && <div
         className="workspace-divider"
         role="separator"
         aria-label={isLeft ? "Resize config file list" : "Resize details pane"}
@@ -110,7 +110,7 @@ export function SplitWorkspace({ name, side = "right", widePane = false, classNa
           event.preventDefault();
           setWidth(clamp(target));
         }}
-      />
+      />}
       {rightPane}
       {Children.toArray(dialogs)}
     </div>

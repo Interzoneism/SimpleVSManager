@@ -32,17 +32,7 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
   const reveal = useRevealMod();
   const website = useOpenModWebsite();
 
-  if (mods.length === 0) {
-    return (
-      <aside className="details empty" aria-label="Mod details">
-        <div className="details-empty-text">
-          <span className="empty-icon"><Icon name="panel" /></span>
-          <h2>Mod details</h2>
-          <p className="muted">Select a mod.</p>
-        </div>
-      </aside>
-    );
-  }
+  if (mods.length === 0) return null;
 
   const manageable = mods.filter(canToggleMod);
 

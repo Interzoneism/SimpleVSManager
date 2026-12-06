@@ -316,51 +316,46 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
           {online.sections}
         </div>
       </div>
-      <aside className={`details${hasDetails ? "" : " empty"}`} aria-label="Modlist details">
-        {hasDetails && <CloseDetails onClose={() => selectLocal([])} />}
-        {!hasDetails && (
-          <p className="muted details-empty-text">
-            Select a modlist, or drop a modlist file here.
-          </p>
-        )}
-        {online.details}
-        {chosen.length > 1 && (
-          <>
-            <div className="details-header">
-              <h2>{chosen.length} selected</h2>
-            </div>
-            <div className="details-actions">
-              <button
-                type="button"
-                disabled={chosen.every((c) => c.kind === "group")}
-                onClick={() => setDialog({ kind: "group", group: null, members: chosen.filter((c) => c.kind !== "group").map((c) => c.id) })}
-              >
-                <Icon name="plus" />New group from these…
-              </button>
-              <button type="button" className="danger" disabled={del.isPending} onClick={() => void remove(chosen)}><Icon name="trash" />Delete…</button>
-            </div>
-            <ul className="details-list">{chosen.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
-          </>
-        )}
-        {chosen.length === 1 && (
-          <ModlistDetails
-            entry={chosen[0]}
-            onLoad={(mode) => startLoad(chosen[0], mode)}
-            onQuickSwitch={quickSwitchEnabled && canQuickSwitch(chosen[0].kind) ? () => startLoad(chosen[0], "replace", true) : undefined}
-            onExport={(f) => void doExport(chosen[0], f)}
-            onCopy={() => void copy(serverCommands(chosen[0]), "server install commands")}
-            onEditGroup={() => setDialog({ kind: "group", group: chosen[0], members: [] })}
-            onChangeIcon={() => setDialog({ kind: "icon", entry: chosen[0] })}
-            onDelete={() => void remove([chosen[0]])}
-            onSelectMember={showEntry}
-            onResolve={(modId, reference) => resolve.mutate({ id: chosen[0].id, modId, reference })}
-            onSync={() => sync.mutate(chosen[0].id, { onSuccess: (s) => toast.success(`Updated "${s.name}".`) })}
-            onUnsubscribe={() => unsubscribe.mutate(chosen[0].id, { onSuccess: (s) => toast.success(`"${s.name}" is now a normal modlist.`) })}
-            publishing={publishing}
-            busy={busy}
-          />
-        )}
-      </aside>
+      {hasDetails && <aside className="details" aria-label="Modlist details">
+          <CloseDetails onClose={() => selectLocal([])} />
+          {online.details}
+          {chosen.length > 1 && (
+            <>
+              <div className="details-header">
+                <h2>{chosen.length} selected</h2>
+              </div>
+              <div className="details-actions">
+                <button
+                  type="button"
+                  disabled={chosen.every((c) => c.kind === "group")}
+                  onClick={() => setDialog({ kind: "group", group: null, members: chosen.filter((c) => c.kind !== "group").map((c) => c.id) })}
+                >
+                  <Icon name="plus" />New group from these…
+                </button>
+                <button type="button" className="danger" disabled={del.isPending} onClick={() => void remove(chosen)}><Icon name="trash" />Delete…</button>
+              </div>
+              <ul className="details-list">{chosen.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
+            </>
+          )}
+          {chosen.length === 1 && (
+            <ModlistDetails
+              entry={chosen[0]}
+              onLoad={(mode) => startLoad(chosen[0], mode)}
+              onQuickSwitch={quickSwitchEnabled && canQuickSwitch(chosen[0].kind) ? () => startLoad(chosen[0], "replace", true) : undefined}
+              onExport={(f) => void doExport(chosen[0], f)}
+              onCopy={() => void copy(serverCommands(chosen[0]), "server install commands")}
+              onEditGroup={() => setDialog({ kind: "group", group: chosen[0], members: [] })}
+              onChangeIcon={() => setDialog({ kind: "icon", entry: chosen[0] })}
+              onDelete={() => void remove([chosen[0]])}
+              onSelectMember={showEntry}
+              onResolve={(modId, reference) => resolve.mutate({ id: chosen[0].id, modId, reference })}
+              onSync={() => sync.mutate(chosen[0].id, { onSuccess: (s) => toast.success(`Updated "${s.name}".`) })}
+              onUnsubscribe={() => unsubscribe.mutate(chosen[0].id, { onSuccess: (s) => toast.success(`"${s.name}" is now a normal modlist.`) })}
+              publishing={publishing}
+              busy={busy}
+            />
+          )}
+      </aside>}
       {dialog?.kind === "load" && (
         <LoadModlistDialog
           os={os}

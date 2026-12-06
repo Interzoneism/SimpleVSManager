@@ -119,26 +119,22 @@ export function Worlds({ os, enabled }: { os: Os; enabled: boolean }) {
           )}
         </div>
       </div>
-      <aside className={`details world-details${selected ? "" : " empty"}`} aria-label="World details">
-        {selected ? (
-          <>
-            <CloseDetails onClose={() => setSelectedId(null)} />
-            <WorldDetails
-              world={selected}
-              lists={lists.data}
-              busy={busy}
-              launching={launch.isPending}
-              onPlay={() => play(selected)}
-              onLink={() => setDialog({ kind: "link", world: selected })}
-              onUnlink={() => link.mutate({ id: selected.id, modlist: null })}
-              onRestore={(b) => void doRestore(selected, b)}
-              onDelete={(b) => void doDelete(selected, b)}
-            />
-          </>
-        ) : (
-          <p className="muted details-empty-text">Select a world to link a modlist and see what it was played with.</p>
-        )}
-      </aside>
+      {selected && (
+        <aside className="details world-details" aria-label="World details">
+          <CloseDetails onClose={() => setSelectedId(null)} />
+          <WorldDetails
+            world={selected}
+            lists={lists.data}
+            busy={busy}
+            launching={launch.isPending}
+            onPlay={() => play(selected)}
+            onLink={() => setDialog({ kind: "link", world: selected })}
+            onUnlink={() => link.mutate({ id: selected.id, modlist: null })}
+            onRestore={(b) => void doRestore(selected, b)}
+            onDelete={(b) => void doDelete(selected, b)}
+          />
+        </aside>
+      )}
       {dialog?.kind === "link" && (
         <ModlistPicker
           lists={pickable}
