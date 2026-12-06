@@ -5,6 +5,7 @@ mod commands;
 mod deps_commands;
 mod error;
 mod events;
+mod install_links;
 mod logging;
 mod launch_run;
 mod m5_commands;
@@ -116,8 +117,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             server_commands::downloaded_server_mods,
             server_commands::join_server::<tauri::Wry>,
             logging::log_from_ui,
+            install_links::take_install_links,
+            install_links::install_links_configurable,
+            install_links::set_install_link_handler,
         ])
-        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress])
+        .events(tauri_specta::collect_events![events::ModsChanged, events::UpdateProgress, events::ModlistProgress, events::BackupProgress, events::LaunchProgress, install_links::InstallLinkReceived])
 }
 
 pub fn typescript_exporter() -> specta_typescript::Typescript {
@@ -145,8 +149,10 @@ pub fn run() {
     }
 
     let app = tauri::Builder::default()
-        // Must be registered first so a second launch focuses the running window.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        // Must be registered first so a second launch focuses the running window. A second
+        // launch by a 1-click install link hands its link to this one.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            install_links::accept(app, args.iter().skip(1));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
@@ -159,6 +165,7 @@ pub fn run() {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let app = app.plugin(tauri_plugin_updater::Builder::new().pubkey(updater::PUBKEY.trim()).build());
     app.manage(state::AppState::new())
+        .manage(install_links::PendingLinks::default())
         .register_uri_scheme_protocol("svsm", protocol::handle)
         .invoke_handler({
             let handler = builder.invoke_handler();
@@ -170,8 +177,18 @@ pub fn run() {
         .setup(move |app| {
             builder.mount_events(app);
             logging::log_environment(&app.state::<state::AppState>().environment());
+            install_links::accept(app.handle(), std::env::args().skip(1));
+            let handle = app.handle().clone();
+            std::thread::spawn(move || install_links::register_on_startup(&handle.state::<state::AppState>()));
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Simple VS Manager");
+        .build(tauri::generate_context!())
+        .expect("error while running Simple VS Manager")
+        .run(|_app, _event| {
+            // macOS hands over links as an "open URLs" event instead of an argument.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &_event {
+                install_links::accept(_app, urls.iter().map(|u| u.to_string()));
+            }
+        });
 }

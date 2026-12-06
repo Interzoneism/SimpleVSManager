@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { DetectedEnvironment } from "../../bindings";
-import { useBrowseFacets, useClearModCache, useModCacheStats, useUpdatePreferences } from "../../api";
+import { useBrowseFacets, useClearModCache, useInstallLinksConfigurable, useModCacheStats, useSetInstallLinkHandler, useUpdatePreferences } from "../../api";
 import { formatBytes } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 
@@ -15,6 +15,8 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
   const s = env.settings;
   const facets = useBrowseFacets(!s.offlineMode);
   const [custom, setCustom] = useState(false);
+  const linksConfigurable = useInstallLinksConfigurable().data;
+  const links = useSetInstallLinkHandler();
 
   const target = s.targetGameVersion ?? "";
   const known = facets.data?.gameVersions ?? [];
@@ -43,6 +45,18 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
         />
         Ask me which mods work after long play sessions
       </label>
+
+      {linksConfigurable && (
+        <label className="checkbox-row" title="The 1-click install buttons on the Mod DB open the manager, which asks before installing">
+          <input
+            type="checkbox"
+            checked={s.handleInstallLinks}
+            disabled={links.isPending}
+            onChange={(e) => links.mutate(e.target.checked)}
+          />
+          Open the Mod DB's 1-click install links here
+        </label>
+      )}
 
       <div className="setting-row">
         <label htmlFor="target-version">Find updates for</label>
@@ -115,7 +129,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
           <Icon name="trash" />Clear cache
         </button>
       </div>
-      {(prefs.error ?? clear.error) && <p className="error-text small">{(prefs.error ?? clear.error)!.message}</p>}
+      {(prefs.error ?? clear.error ?? links.error) && <p className="error-text small">{(prefs.error ?? clear.error ?? links.error)!.message}</p>}
     </section>
   );
 }

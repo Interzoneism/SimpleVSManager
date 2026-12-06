@@ -891,6 +891,31 @@ async joinServer(server: JoinServer) : Promise<Result<boolean, AppError>> {
  */
 async logFromUi(level: UiLogLevel, message: string) : Promise<void> {
     await TAURI_INVOKE("log_from_ui", { level, message });
+},
+/**
+ * The links that arrived since the last call, oldest first.
+ */
+async takeInstallLinks() : Promise<InstallLink[]> {
+    return await TAURI_INVOKE("take_install_links");
+},
+/**
+ * Whether this platform lets the manager choose to handle links (macOS decides from the
+ * app bundle instead).
+ */
+async installLinksConfigurable() : Promise<boolean> {
+    return await TAURI_INVOKE("install_links_configurable");
+},
+/**
+ * Turns handling of 1-click install links on or off. Off puts back the handler that was set
+ * before (usually the game itself).
+ */
+async setInstallLinkHandler(enabled: boolean) : Promise<Result<DetectedEnvironment, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_install_link_handler", { enabled }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -899,12 +924,14 @@ async logFromUi(level: UiLogLevel, message: string) : Promise<void> {
 
 export const events = __makeEvents__<{
 backupProgress: BackupProgress,
+installLinkReceived: InstallLinkReceived,
 launchProgress: LaunchProgress,
 modlistProgress: ModlistProgress,
 modsChanged: ModsChanged,
 updateProgress: UpdateProgress
 }>({
 backupProgress: "backup-progress",
+installLinkReceived: "install-link-received",
 launchProgress: "launch-progress",
 modlistProgress: "modlist-progress",
 modsChanged: "mods-changed",
@@ -1171,6 +1198,18 @@ export type HideRequest = { registryId: string | null; author: string | null;
  * Show everything again.
  */
 clear: boolean }
+/**
+ * A mod the user asked to install from a link on the Mod DB.
+ */
+export type InstallLink = { modId: string; 
+/**
+ * `None` = the newest release for the target game version.
+ */
+version: string | null }
+/**
+ * A link arrived; the UI should call `take_install_links`.
+ */
+export type InstallLinkReceived = null
 /**
  * One installed mod as shown in the list. Port of `ModEntry.cs`.
  */
@@ -1841,7 +1880,11 @@ customShortcutPath: string | null;
 /**
  * Set once the 2.x custom shortcut was copied over.
  */
-legacyShortcutImported: boolean }
+legacyShortcutImported: boolean; 
+/**
+ * Open the Mod DB's 1-click install links (`vintagestorymodinstall://`) in the manager.
+ */
+handleInstallLinks: boolean }
 export type SkipChange = { modId: string; version: string | null }
 /**
  * One of the player's own cloud slots.

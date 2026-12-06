@@ -4516,6 +4516,7 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "winreg",
  "zip 7.4.0",
 ]
 

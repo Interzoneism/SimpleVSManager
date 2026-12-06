@@ -45,6 +45,7 @@ base64 = "0.23.1"
 # In-app updates: Windows swaps its own exe, macOS and the Linux AppImage use Tauri's updater.
 [target.'cfg(windows)'.dependencies]
 self-replace = "1"
+winreg = "0.56"
 
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2"

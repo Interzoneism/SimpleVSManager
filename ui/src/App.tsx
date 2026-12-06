@@ -12,6 +12,7 @@ import { Servers } from "./features/servers/Servers";
 import { ConfirmMods } from "./features/usage/ConfirmMods";
 import { ConfigEditor } from "./features/configs/ConfigEditor";
 import { HelpDialog } from "./features/help/HelpDialog";
+import { InstallLinkDialogs } from "./features/installLinks/InstallLinkDialog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
@@ -258,6 +259,7 @@ export default function App() {
       </div>
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {launchProgress.progress && <LaunchDialog progress={launchProgress.progress} backupPercent={launchProgress.backupPercent} />}
+      {env.data && <InstallLinkDialogs enabled={dataReady} />}
       <Toaster />
     </div>
   );
