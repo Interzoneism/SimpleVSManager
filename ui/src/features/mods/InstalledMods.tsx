@@ -28,7 +28,7 @@ import {
   type SortKey,
   type StatusFilter,
 } from "./modView";
-import { ModTable, ROW_SIZES, type RowSize, type ShelfHandlers } from "./ModTable";
+import { ModTable, ROW_SIZES, useRowSizePreference, type RowSize, type ShelfHandlers } from "./ModTable";
 import {
   addShelf,
   buildShelfRows,
@@ -95,7 +95,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   const [renamingShelf, setRenamingShelf] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
-  const [rowSize, setRowSize] = useLayoutPreference<RowSize>("installed-row-size", "medium");
+  const [rowSize, setRowSize] = useRowSizePreference("installed-row-size", "medium");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
