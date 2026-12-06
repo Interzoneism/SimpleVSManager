@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { InstalledMod, Os } from "../../bindings";
 import { iconUrl } from "../../lib/iconUrl";
@@ -8,8 +8,11 @@ import { COLUMN_DEFS, type ColumnId } from "./columns";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/Switch";
+import { usePointerDrag, type DragPoint } from "../../components/pointerDrag";
+import { rowKey, shelfActiveState, type ShelfHeader, type ShelfRow } from "./shelves";
 
 const HEADER_HEIGHT = 42;
+const SHELF_HEIGHT = 40;
 
 export type RowSize = "small" | "medium" | "large";
 /** Row height and icon size (px) for each row size. */
@@ -37,25 +40,119 @@ interface Props {
   busy: boolean;
   empty: ReactNode;
   rowSize: RowSize;
+  /** Shelf layout (headers + mods). `mods` is then the mods shown, in this order. */
+  shelves?: ShelfHandlers;
 }
+
+/** Shelf rows and what their headers and drags do. A `null` shelf id is "Other mods". */
+export interface ShelfHandlers {
+  rows: ShelfRow[];
+  /** Shelf being renamed inline. */
+  renaming: string | null;
+  onStartRename: (id: string) => void;
+  /** Inline rename finished: `null` = cancelled. */
+  onRename: (id: string, name: string | null) => void;
+  onToggleCollapsed: (header: ShelfHeader) => void;
+  onSelect: (header: ShelfHeader, additive: boolean) => void;
+  onSetActive: (mods: InstalledMod[], active: boolean) => void;
+  onMenu: (event: MouseEvent<HTMLDivElement>, header: ShelfHeader) => void;
+  /** Mods (by key) dropped on a shelf. */
+  onDropMods: (keys: string[], shelfId: string | null) => void;
+  /** A shelf header dropped in front of another (`null` = to the end). */
+  onDropShelf: (id: string, before: string | null) => void;
+}
+
+/** What is being dragged: mods (by key) or one shelf (by id). */
+type DragPayload = { kind: "mods" | "shelf"; keys: string[] };
 
 /** Virtualized table: only visible rows are in the DOM, which keeps WebKitGTK fast. */
 export function ModTable(props: Props) {
-  const { mods, selected, onSelectionChange } = props;
+  const { mods, selected, onSelectionChange, shelves } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<string | null>(null);
   const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.medium;
   const rowHeight = size.row;
+  const rows: ShelfRow[] = shelves?.rows ?? mods.map((mod) => ({ kind: "mod", mod, shelfId: null }));
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  // A new key function whenever the rows change makes the virtualizer re-read row heights.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const getItemKey = useCallback((i: number) => (rowsRef.current[i] ? rowKey(rowsRef.current[i]) : i), [rows]);
 
   const virtualizer = useVirtualizer({
-    count: mods.length,
+    count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (i) => (rowsRef.current[i]?.kind === "shelf" ? SHELF_HEIGHT : rowHeight),
+    getItemKey,
     scrollMargin: HEADER_HEIGHT,
     overscan: 12,
   });
 
   useEffect(() => virtualizer.measure(), [rowHeight, virtualizer]);
+
+  // Bring a shelf being renamed (e.g. just made) into view.
+  const renaming = shelves?.renaming ?? null;
+  useEffect(() => {
+    if (!renaming) return;
+    const index = rowsRef.current.findIndex((r) => r.kind === "shelf" && r.shelf?.id === renaming);
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });
+  }, [renaming, virtualizer]);
+
+  // --- Dragging mods onto shelves, and shelves into a new order ---------------------------------
+  // `""` = "Other mods", `undefined` = not over a drop target.
+  const [dropTarget, setDropTarget] = useState<string | undefined>(undefined);
+  const autoScroll = useRef({ speed: 0, frame: 0, point: { x: 0, y: 0 }, payload: null as DragPayload | null });
+  const findTarget = (p: DragPoint, payload: DragPayload) => {
+    const el = document.elementFromPoint(p.x, p.y)?.closest<HTMLElement>(payload.kind === "mods" ? "[data-drop-shelf]" : "[data-shelf-header]");
+    return el ? (el.dataset.dropShelf ?? el.dataset.shelfHeader) : undefined;
+  };
+  const stopScroll = () => {
+    const a = autoScroll.current;
+    if (a.frame) cancelAnimationFrame(a.frame);
+    a.frame = 0;
+    a.speed = 0;
+  };
+  const scrollTick = () => {
+    const a = autoScroll.current;
+    const el = scrollRef.current;
+    if (!el || a.speed === 0 || !a.payload) {
+      a.frame = 0;
+      return;
+    }
+    el.scrollTop += a.speed;
+    setDropTarget(findTarget(a.point, a.payload));
+    a.frame = requestAnimationFrame(scrollTick);
+  };
+  const pointerDrag = usePointerDrag<DragPayload>({
+    onMove: (p, payload) => {
+      setDropTarget(findTarget(p, payload));
+      const a = autoScroll.current;
+      a.point = p;
+      a.payload = payload;
+      const rect = scrollRef.current?.getBoundingClientRect();
+      const edge = 48;
+      const top = rect ? rect.top + HEADER_HEIGHT + edge : 0;
+      a.speed = !rect ? 0 : p.y < top ? -Math.ceil((top - p.y) / 4) : p.y > rect.bottom - edge ? Math.ceil((p.y - rect.bottom + edge) / 4) : 0;
+      if (a.speed !== 0 && !a.frame) a.frame = requestAnimationFrame(scrollTick);
+    },
+    onDrop: (p, payload) => {
+      const target = findTarget(p, payload);
+      if (!shelves || target === undefined) return;
+      const id = target === "" ? null : target;
+      if (payload.kind === "mods") shelves.onDropMods(payload.keys, id);
+      else if (payload.keys[0] !== id) shelves.onDropShelf(payload.keys[0], id);
+    },
+    onEnd: () => {
+      stopScroll();
+      setDropTarget(undefined);
+    },
+  });
+  useEffect(() => stopScroll, []);
+  const startDrag = (e: PointerEvent, payload: DragPayload, label: string) => {
+    if (!shelves || (e.target as HTMLElement).closest("button[role=switch], .update-pill, input, .shelf-chevron")) return;
+    pointerDrag.begin(e, payload, <><Icon name={payload.kind === "shelf" ? "lists" : "library"} size={16} /><span>{label}</span></>);
+  };
+  const draggingShelf = pointerDrag.dragging?.kind === "shelf" ? pointerDrag.dragging.keys[0] : null;
 
   const table = useColumnLayout<ColumnId, SortKey>("installed-columns", COLUMN_DEFS, "name");
   const { columns, grid } = table;
@@ -122,6 +219,7 @@ export function ModTable(props: Props) {
   };
 
   const onRowClick = (e: React.MouseEvent, mod: InstalledMod) => {
+    if (pointerDrag.endedDrag()) return;
     const multi = e.ctrlKey || e.metaKey;
     if (e.shiftKey && anchor.current) {
       const from = mods.findIndex((m) => m.key === anchor.current);
@@ -153,26 +251,53 @@ export function ModTable(props: Props) {
   };
 
   return (
-    <div className={`mod-table rows-${props.rowSize}${table.resizing ? " resizing" : ""}`} style={{ "--mod-icon-size": `${size.icon}px`, "--table-columns": grid.template, "--table-min-width": `${grid.minWidth}px` } as CSSProperties} role="grid" aria-label="Installed mods" aria-rowcount={mods.length + 1} tabIndex={0} onKeyDown={onKeyDown}>
+    <div className={`mod-table rows-${props.rowSize}${shelves ? " has-shelves" : ""}${table.resizing ? " resizing" : ""}`} style={{ "--mod-icon-size": `${size.icon}px`, "--table-columns": grid.template, "--table-min-width": `${grid.minWidth}px` } as CSSProperties} role="grid" aria-label="Installed mods" aria-rowcount={rows.length + 1} tabIndex={0} onKeyDown={onKeyDown}>
       <div className="mod-scroll" ref={scrollRef}>
         <TableHeader table={table} sortKey={props.sortKey} sortDirection={props.sortDirection} onSort={props.onSort} height={HEADER_HEIGHT} />
-        {mods.length === 0 ? (
+        {rows.length === 0 ? (
           props.empty
         ) : (
           <div className="mod-table-body" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((item) => {
-              const mod = mods[item.index];
+              const row = rows[item.index];
+              if (!row) return null;
+              const style: CSSProperties = { position: "absolute", top: 0, left: 0, right: 0, height: item.size, transform: `translateY(${item.start - HEADER_HEIGHT}px)` };
+              if (row.kind === "shelf") {
+                const id = row.shelf?.id ?? "";
+                return (
+                  <ShelfHeaderRow
+                    key={`s:${id}`}
+                    header={row}
+                    style={style}
+                    index={item.index}
+                    busy={props.busy}
+                    handlers={shelves!}
+                    selected={row.mods.length > 0 && row.mods.every((m) => selected.has(m.key))}
+                    dropTarget={dropTarget === id}
+                    dragging={draggingShelf === id}
+                    onPointerDown={(e) => row.shelf && shelves?.renaming !== row.shelf.id && startDrag(e, { kind: "shelf", keys: [row.shelf.id] }, row.shelf.name)}
+                    endedDrag={pointerDrag.endedDrag}
+                  />
+                );
+              }
+              const mod = row.mod;
               const status = modStatus(mod);
               const isSelected = selected.has(mod.key);
+              const shelfId = row.shelfId ?? "";
               return (
                 <div
                   key={mod.key}
                   role="row"
                   aria-rowindex={item.index + 2}
                   aria-selected={isSelected}
-                  className={`mod-row status-${status}${isSelected ? " selected" : ""}`}
-                  style={{ position: "absolute", top: 0, left: 0, right: 0, height: rowHeight, transform: `translateY(${item.start - HEADER_HEIGHT}px)` }}
+                  data-drop-shelf={shelves ? shelfId : undefined}
+                  className={`mod-row status-${status}${isSelected ? " selected" : ""}${shelves && dropTarget === shelfId ? " drop-target" : ""}${shelves ? " on-shelf" : ""}`}
+                  style={style}
                   onClick={(e) => onRowClick(e, mod)}
+                  onPointerDown={(e) => {
+                    const keys = isSelected ? mods.filter((m) => selected.has(m.key)).map((m) => m.key) : [mod.key];
+                    startDrag(e, { kind: "mods", keys }, keys.length === 1 ? mod.name : `${keys.length} mods`);
+                  }}
                   onContextMenu={(e) => {
                     if (!isSelected) {
                       anchor.current = mod.key;
@@ -188,7 +313,108 @@ export function ModTable(props: Props) {
           </div>
         )}
       </div>
+      {pointerDrag.overlay}
     </div>
+  );
+}
+
+function ShelfHeaderRow({ header, style, index, busy, handlers, selected, dropTarget, dragging, onPointerDown, endedDrag }: {
+  header: ShelfHeader;
+  style: CSSProperties;
+  index: number;
+  busy: boolean;
+  handlers: ShelfHandlers;
+  selected: boolean;
+  dropTarget: boolean;
+  dragging: boolean;
+  onPointerDown: (e: PointerEvent) => void;
+  endedDrag: () => boolean;
+}) {
+  const { shelf, installed, mods, collapsed } = header;
+  const id = shelf?.id ?? "";
+  const name = shelf?.name ?? "Other mods";
+  const renaming = !!shelf && handlers.renaming === shelf.id;
+  const state = shelfActiveState(installed);
+  const enabled = installed.filter((m) => m.isActive).length;
+  const shown = mods.length < installed.length ? `${mods.length} of ${installed.length}` : `${installed.length}`;
+  return (
+    <div
+      role="row"
+      aria-rowindex={index + 2}
+      aria-expanded={!collapsed}
+      aria-selected={selected}
+      data-drop-shelf={id}
+      data-shelf-header={id}
+      className={`shelf-row${shelf ? "" : " shelf-other"}${selected ? " selected" : ""}${dropTarget ? " drop-target" : ""}${dragging ? " dragging" : ""}`}
+      style={style}
+      onPointerDown={onPointerDown}
+      onClick={(e) => {
+        if (endedDrag() || renaming) return;
+        handlers.onSelect(header, e.ctrlKey || e.metaKey);
+      }}
+      onDoubleClick={() => shelf && handlers.onStartRename(shelf.id)}
+      onContextMenu={(e) => handlers.onMenu(e, header)}
+    >
+      <button
+        type="button"
+        className="shelf-chevron ghost"
+        aria-label={`${collapsed ? "Expand" : "Collapse"} ${name}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          handlers.onToggleCollapsed(header);
+        }}
+      >
+        <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={16} />
+      </button>
+      {state.toggleable.length > 0 ? (
+        <span className={`shelf-switch${state.mixed ? " mixed" : ""}`} title={state.mixed ? "Some enabled: click to enable all" : state.on ? "Disable all" : "Enable all"}>
+          <Switch
+            label={`${state.on ? "Disable" : "Enable"} all mods in ${name}`}
+            checked={state.on}
+            disabled={busy}
+            onClick={(e) => e.stopPropagation()}
+            onChange={() => handlers.onSetActive(state.toggleable, !state.on)}
+          />
+        </span>
+      ) : <span className="shelf-switch" />}
+      {renaming ? (
+        <ShelfNameInput initial={name} onDone={(value) => handlers.onRename(shelf.id, value)} />
+      ) : (
+        <span className="shelf-name" title={shelf ? "Double-click to rename, drag to reorder" : undefined}>{name}</span>
+      )}
+      <span className="shelf-count muted small">
+        {shown} {installed.length === 1 ? "mod" : "mods"}{installed.length > 0 ? ` · ${enabled} enabled` : ""}
+      </span>
+    </div>
+  );
+}
+
+function ShelfNameInput({ initial, onDone }: { initial: string; onDone: (name: string | null) => void }) {
+  const [value, setValue] = useState(initial);
+  const done = useRef(false);
+  const finish = (name: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(name);
+  };
+  return (
+    <input
+      className="shelf-name-input"
+      aria-label="Shelf name"
+      value={value}
+      autoFocus
+      maxLength={80}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") finish(value.trim() || null);
+        if (e.key === "Escape") finish(null);
+      }}
+      onBlur={() => finish(value.trim() || null)}
+    />
   );
 }
 
