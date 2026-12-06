@@ -306,10 +306,10 @@ function ServerBadges({ listed, saved, gameVersion }: { listed?: PublicServer; s
   const wrongVersion = listed && !versionMatches(listed.gameVersion, gameVersion);
   return (
     <>
-      {saved?.favorite && <span className="badge active-badge" title="In your favorites"><Icon name="star" size={11} /> Favorite</span>}
+      {saved?.favorite && <span title="Favorite" role="img" aria-label="Favorite">★</span>}
       {wrongVersion && <span className="badge update-badge" title={`Runs Vintage Story ${listed.gameVersion}; you have ${gameVersion}`}>Version {listed.gameVersion}</span>}
-      {listed?.hasPassword && <span className="badge" title="Needs a password">Password</span>}
-      {listed?.whitelisted && <span className="badge" title="Only players on the server's whitelist can join">Whitelist</span>}
+      {listed?.hasPassword && <span className="small" title="Needs a password">Password</span>}
+      {listed?.whitelisted && <span className="small" title="Only players on the server's whitelist can join">Whitelist</span>}
     </>
   );
 }

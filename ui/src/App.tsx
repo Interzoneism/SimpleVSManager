@@ -226,7 +226,7 @@ export default function App() {
             </button>
           )}
           {env.data?.settings.offlineMode && (
-            <button type="button" className="badge-button" title="Offline mode" onClick={() => setTab("settings")}>
+            <button type="button" className="offline-indicator" title="Offline mode" onClick={() => setTab("settings")}>
               <Icon name="offline" size={13} />Offline
             </button>
           )}

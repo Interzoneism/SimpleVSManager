@@ -410,7 +410,7 @@ ${entry.summary}` : entry.name}
       <Thumbnail url={thumbUrl} name={entry.name} />
       {(entry.installed || entry.favourite || inList) && (
         <span className="db-card-badges">
-          {entry.favourite && <span className="db-card-badge fav" aria-label="Favourite">★</span>}
+          {entry.favourite && <span className="db-card-favourite" role="img" aria-label="Favourite">★</span>}
           {entry.installed && <span className="db-card-badge">Installed</span>}
           {inList && <span className="db-card-badge in-list">In list</span>}
         </span>
