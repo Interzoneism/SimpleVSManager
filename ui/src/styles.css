@@ -790,9 +790,9 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .help { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 24px 8px; text-align: center; min-width: 320px; }
 .help p { margin: 0; max-width: 340px; }
-.help-discord { width: 88px; height: 88px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: #5865f2; color: #fff; border: 0; }
-.help-discord:hover:not(:disabled) { background: #4752c4; color: #fff; }
-.help p.help-log { margin-top: 12px; }
+.help p.help-topics { margin-block: 12px; }
+.help-topics ul { display: grid; gap: 8px; padding-left: 20px; }
+.help-log { margin-top: 12px; }
 .manager-changelog { max-height: min(60vh, 520px); overflow-y: auto; min-width: min(560px, 80vw); max-width: 640px; padding-right: 6px; }
 .manager-changelog section + section { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 6px; }
 .manager-changelog h3 { margin: 6px 0 4px; font-size: 15px; color: var(--palette-white); }

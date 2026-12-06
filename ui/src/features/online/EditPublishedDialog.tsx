@@ -60,9 +60,9 @@ export function EditPublishedDialog({ list: e, onDone, onClose }: { list: Publis
       <p className="muted small">Followers aren't notified.</p>
       <div className="modal-actions">
         <span className="header-spacer" />
-        <button type="button" onClick={onClose} disabled={save.isPending}><Icon name="close" />Cancel</button>
+        <button type="button" onClick={onClose} disabled={save.isPending}>Cancel</button>
         <button type="button" className="primary" disabled={save.isPending} onClick={submit}>
-          <Icon name="save" />{save.isPending ? "Saving…" : "Save"}
+          {save.isPending ? "Saving…" : "Save"}
         </button>
       </div>
       {picking && (

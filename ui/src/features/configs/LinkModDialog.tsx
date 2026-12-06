@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ConfigCandidate } from "../../bindings";
 import { useLinkModConfig, useMods } from "../../api";
-import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
 import { Modal } from "../modlists/Modal";
 
@@ -35,8 +34,8 @@ export function LinkModDialog({ file, onClose }: { file: ConfigCandidate; onClos
 
   return (
     <Modal title="Link config file to a mod" onClose={onClose} busy={link.isPending}>
-      <p className="cfg-link-file"><Icon name="config" size={15} /><strong>{file.relativePath}</strong></p>
-      <p className="muted small">{describeMatch(file)}. Your choice is kept until you change it, and is used when saving modlists too.</p>
+      <p className="cfg-link-file"><strong>{file.relativePath}</strong></p>
+      <p className="muted small">{describeMatch(file)}.</p>
       <input
         type="search"
         className="search"
@@ -71,17 +70,17 @@ export function LinkModDialog({ file, onClose }: { file: ConfigCandidate; onClos
       </ul>
       <div className="modal-actions">
         <button type="button" disabled={link.isPending || (file.linked && !file.modId)} onClick={() => run({ action: "noMod" })}>
-          <Icon name="close" />Belongs to no mod
+          Belongs to no mod
         </button>
         {file.linked && (
           <button type="button" disabled={link.isPending} onClick={() => run({ action: "automatic" })}>
-            <Icon name="reset" />Match automatically
+            Match automatically
           </button>
         )}
         <span className="header-spacer" />
         <button type="button" onClick={onClose} disabled={link.isPending}>Cancel</button>
         <button type="button" className="primary" disabled={!picked || unchanged || link.isPending} onClick={() => picked && run({ action: "mod", modId: picked })}>
-          <Icon name="check" />{link.isPending ? "Linking…" : "Link"}
+          {link.isPending ? "Linking…" : "Link"}
         </button>
       </div>
     </Modal>
