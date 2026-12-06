@@ -123,19 +123,23 @@ fn can_install(manifest: &Manifest) -> bool {
     }
 }
 
-async fn find_update(current: &str) -> AppResult<Option<Found>> {
-    let current = parse_version(current).ok_or_else(|| AppError::msg(format!("Bad app version {current}")))?;
-    let client = http()?;
-    let releases: Vec<GhRelease> = client
+async fn fetch_releases(client: &reqwest::Client) -> AppResult<Vec<GhRelease>> {
+    client
         .get(format!("https://api.github.com/repos/{REPO}/releases?per_page=20"))
         .header("Accept", "application/vnd.github+json")
         .send()
         .await
         .and_then(|r| r.error_for_status())
-        .map_err(|e| AppError::msg(format!("Could not check for updates: {e}")))?
+        .map_err(|e| AppError::msg(format!("Could not reach GitHub: {e}")))?
         .json()
         .await
-        .map_err(|e| AppError::msg(format!("Could not read the release list: {e}")))?;
+        .map_err(|e| AppError::msg(format!("Could not read the release list: {e}")))
+}
+
+async fn find_update(current: &str) -> AppResult<Option<Found>> {
+    let current = parse_version(current).ok_or_else(|| AppError::msg(format!("Bad app version {current}")))?;
+    let client = http()?;
+    let releases = fetch_releases(&client).await?;
     let Some((version, release)) = pick_release(releases, &current) else { return Ok(None) };
 
     let manifest_url = release.assets.iter().find(|a| a.name == MANIFEST_ASSET).map(|a| a.browser_download_url.clone());
@@ -195,6 +199,135 @@ pub async fn manager_update(app: AppHandle, state: State<'_, AppState>) -> AppRe
             Ok(None)
         }
     }
+}
+
+/// One manager release's notes.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagerReleaseNotes {
+    pub version: String,
+    /// Release notes (Markdown) as written on GitHub, if any.
+    pub notes: Option<String>,
+    pub page_url: Option<String>,
+}
+
+/// What changed in the running manager version, newest release first.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagerChangelog {
+    /// The running version.
+    pub current: String,
+    /// The version that ran before, when known.
+    pub previous: Option<String>,
+    pub releases: Vec<ManagerReleaseNotes>,
+}
+
+/// How many releases a "what's new" can list (someone skipping a dozen versions gets the latest).
+const MAX_CHANGELOG_RELEASES: usize = 10;
+
+/// Releases after `from` up to and including `to`, newest first (just `to` when `from` is
+/// unknown). Pre-releases only count when `to` is one, as for update offers.
+fn releases_between(releases: Vec<GhRelease>, from: Option<&semver::Version>, to: &semver::Version) -> Vec<(semver::Version, GhRelease)> {
+    let allow_pre = !to.pre.is_empty();
+    let mut out: Vec<_> = releases
+        .into_iter()
+        .filter(|r| !r.draft && (allow_pre || !r.prerelease))
+        .filter_map(|r| parse_version(&r.tag_name).map(|v| (v, r)))
+        .filter(|(v, _)| (allow_pre || v.pre.is_empty()) && v <= to)
+        .filter(|(v, _)| match from {
+            Some(from) => v > from,
+            None => v == to,
+        })
+        .collect();
+    out.sort_by(|a, b| b.0.cmp(&a.0));
+    out.truncate(MAX_CHANGELOG_RELEASES);
+    out
+}
+
+fn changelog(current: &semver::Version, previous: Option<&semver::Version>, releases: Vec<GhRelease>) -> ManagerChangelog {
+    ManagerChangelog {
+        current: current.to_string(),
+        previous: previous.map(|v| v.to_string()),
+        releases: releases_between(releases, previous, current)
+            .into_iter()
+            .map(|(v, r)| ManagerReleaseNotes {
+                version: v.to_string(),
+                notes: r.body.filter(|b| !b.trim().is_empty()),
+                page_url: r.html_url,
+            })
+            .collect(),
+    }
+}
+
+/// What a returning user should be shown about this run's version.
+#[derive(Debug, PartialEq)]
+enum WhatsNew {
+    /// Same version as last time, a downgrade, or a fresh install: nothing to show.
+    Nothing,
+    /// Updated from this version (`None` = from a version that didn't record itself).
+    Since(Option<semver::Version>),
+}
+
+fn whats_new_plan(last_run: Option<&str>, current: &semver::Version, returning_user: bool) -> WhatsNew {
+    match last_run.map(parse_version) {
+        Some(Some(last)) if &last < current => WhatsNew::Since(Some(last)),
+        Some(Some(_)) => WhatsNew::Nothing,
+        // Unreadable or missing: an existing settings file means an update from an older
+        // version (before this was recorded), so show this version's own notes.
+        Some(None) | None if returning_user => WhatsNew::Since(None),
+        _ => WhatsNew::Nothing,
+    }
+}
+
+/// The changelog to show on the first run after the manager was updated, once. `None` on any
+/// other run, for a fresh install, in offline mode, or when GitHub can't be reached (then it
+/// is tried again next run).
+#[tauri::command]
+#[specta::specta]
+pub async fn manager_whats_new(app: AppHandle, state: State<'_, AppState>) -> AppResult<Option<ManagerChangelog>> {
+    let current_text = app.package_info().version.to_string();
+    let current = parse_version(&current_text).ok_or_else(|| AppError::msg(format!("Bad app version {current_text}")))?;
+    let env = state.environment();
+    let plan = whats_new_plan(env.settings.last_run_version.as_deref(), &current, state.settings_existed_at_start);
+    let record = |state: &AppState| {
+        if let Err(e) = state.update_settings(|s| s.last_run_version = Some(current_text.clone())) {
+            tracing::warn!("Could not save the manager version: {}", e.message);
+        }
+    };
+    let WhatsNew::Since(previous) = plan else {
+        if env.settings.last_run_version.as_deref() != Some(current_text.as_str()) {
+            record(&state);
+        }
+        return Ok(None);
+    };
+    if env.settings.offline_mode {
+        return Ok(None);
+    }
+    let releases = match fetch_releases(&http()?).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::info!("Could not get the manager's changelog: {}", e.message);
+            return Ok(None);
+        }
+    };
+    record(&state);
+    let log = changelog(&current, previous.as_ref(), releases);
+    tracing::info!(
+        "Updated from {} to {current}; showing {} release note(s)",
+        previous.map_or("an older version".to_string(), |v| v.to_string()),
+        log.releases.len()
+    );
+    Ok((!log.releases.is_empty()).then_some(log))
+}
+
+/// The running version's release notes (Help's "What's new").
+#[tauri::command]
+#[specta::specta]
+pub async fn manager_release_notes(app: AppHandle) -> AppResult<ManagerChangelog> {
+    let current_text = app.package_info().version.to_string();
+    let current = parse_version(&current_text).ok_or_else(|| AppError::msg(format!("Bad app version {current_text}")))?;
+    let releases = fetch_releases(&http()?).await?;
+    Ok(changelog(&current, None, releases))
 }
 
 /// Downloads and installs the update found by [`manager_update`], then restarts the app.
@@ -316,6 +449,38 @@ mod tests {
         assert_eq!(pick("3.0.0-beta.1", rels), Some("3.0.0-beta.2".into()));
         let rels = vec![rel("v3.0.0-beta.2", true, false), rel("v3.0.0", false, false)];
         assert_eq!(pick("3.0.0-beta.1", rels), Some("3.0.0".into()));
+    }
+
+    fn v(s: &str) -> semver::Version {
+        parse_version(s).unwrap()
+    }
+
+    #[test]
+    fn changelog_lists_releases_since_the_last_run() {
+        let rels = || {
+            vec![rel("v3.0.7", false, false), rel("v3.0.6", false, false), rel("v3.0.6-beta.1", true, false),
+                rel("v3.0.5", false, false), rel("v3.0.4", false, false), rel("v3.0.8", false, true)]
+        };
+        let versions = |from: Option<&str>, to: &str| {
+            releases_between(rels(), from.map(v).as_ref(), &v(to)).into_iter().map(|(v, _)| v.to_string()).collect::<Vec<_>>()
+        };
+        assert_eq!(versions(Some("3.0.4"), "3.0.7"), ["3.0.7", "3.0.6", "3.0.5"]);
+        assert_eq!(versions(None, "3.0.6"), ["3.0.6"]);
+        assert_eq!(versions(Some("3.0.7"), "3.0.7"), Vec::<String>::new());
+        // An unpublished (draft) version has no notes yet.
+        assert_eq!(versions(None, "3.0.8"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn whats_new_only_after_an_update() {
+        let cur = v("3.0.6");
+        assert_eq!(whats_new_plan(Some("3.0.5"), &cur, true), WhatsNew::Since(Some(v("3.0.5"))));
+        assert_eq!(whats_new_plan(Some("3.0.6"), &cur, true), WhatsNew::Nothing);
+        assert_eq!(whats_new_plan(Some("3.0.7"), &cur, true), WhatsNew::Nothing);
+        // Updated from a version that didn't record itself.
+        assert_eq!(whats_new_plan(None, &cur, true), WhatsNew::Since(None));
+        // A fresh install.
+        assert_eq!(whats_new_plan(None, &cur, false), WhatsNew::Nothing);
     }
 
     #[test]

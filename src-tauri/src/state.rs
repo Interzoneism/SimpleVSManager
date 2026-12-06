@@ -55,6 +55,10 @@ pub struct AppState {
     pub game_probe: RwLock<GameProbe>,
     /// Leftovers of interrupted updates are cleaned up once, on the first scan.
     recovered: std::sync::atomic::AtomicBool,
+    /// Whether the settings file was there before this run touched it: a returning user (whose
+    /// first run of a version that records `last_run_version` still gets its changelog) rather
+    /// than a fresh install.
+    pub settings_existed_at_start: bool,
 }
 
 impl AppState {
@@ -64,7 +68,10 @@ impl AppState {
 
     /// State for a given machine view (tests point this at a temporary folder).
     pub fn with_host(host: HostEnv) -> Self {
+        let settings_existed_at_start =
+            svsm_core::settings::Settings::path(&svsm_core::paths::resolve_manager_dir(&host).0).exists();
         Self {
+            settings_existed_at_start,
             host,
             cloud_config: svsm_core::cloud::CloudConfig::default(),
             legacy_cloud_config: svsm_core::cloud::CloudConfig::legacy(),
