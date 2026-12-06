@@ -672,28 +672,29 @@ pub async fn browse_facets(state: State<'_, AppState>) -> AppResult<BrowseFacets
 }
 
 /// Searches the Mod DB catalogue (cached locally; `refresh` downloads it again).
-/// `gameVersion` limits results to mods with a release for that game version.
+/// `gameVersions` limits results to mods with a release for any of those game versions
+/// (empty = any game version).
 #[tauri::command]
 #[specta::specta]
 pub async fn browse_mods(
     state: State<'_, AppState>,
     query: BrowseQuery,
-    game_version: Option<String>,
+    game_versions: Vec<String>,
     refresh: bool,
 ) -> AppResult<BrowsePage> {
     let db = state.moddb()?;
     let env = state.environment();
     let (all, fetched_ms) = db.catalogue_shared(refresh).await.map_err(|e| AppError::msg(e.to_string()))?;
+    let wanted: Vec<&str> = game_versions.iter().map(|g| g.trim()).filter(|g| !g.is_empty()).collect();
     let mut filtered = None;
-    if let Some(gv) = game_version.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
-        let tag = db
-            .game_versions()
-            .await
-            .map_err(|e| AppError::msg(e.to_string()))?
-            .into_iter()
-            .find(|g| g.name == gv)
-            .ok_or_else(|| AppError::msg(format!("Unknown game version {gv}.")))?;
-        let ids = db.game_version_ids_shared(&tag.id, refresh).await.map_err(|e| AppError::msg(e.to_string()))?;
+    if !wanted.is_empty() {
+        let tags = db.game_versions().await.map_err(|e| AppError::msg(e.to_string()))?;
+        let mut ids = HashSet::new();
+        for gv in wanted {
+            let tag = tags.iter().find(|g| g.name == gv).ok_or_else(|| AppError::msg(format!("Unknown game version {gv}.")))?;
+            let found = db.game_version_ids_shared(&tag.id, refresh).await.map_err(|e| AppError::msg(e.to_string()))?;
+            ids.extend(found.iter().copied());
+        }
         filtered = Some(all.iter().filter(|e| ids.contains(&e.numeric_id)).cloned().collect::<Vec<_>>());
     }
     let entries: &[moddb::ModDbListEntry] = filtered.as_deref().unwrap_or(&all);

@@ -359,10 +359,10 @@ export function useUpdateProgress(onProgress: (p: UpdateProgress) => void) {
 
 // --- Mod DB: browser, cache, misc ---------------------------------------------------------------
 
-export function useBrowseMods(query: BrowseQuery, gameVersion: string | null, enabled = true) {
+export function useBrowseMods(query: BrowseQuery, gameVersions: string[], enabled = true) {
   return useQuery({
-    queryKey: [...queryKeys.browse, query, gameVersion],
-    queryFn: () => unwrap(commands.browseMods(query, gameVersion, false)),
+    queryKey: [...queryKeys.browse, query, gameVersions],
+    queryFn: () => unwrap(commands.browseMods(query, gameVersions, false)),
     enabled,
     placeholderData: (prev) => prev,
   });
@@ -432,7 +432,7 @@ export function useBrowseCardReports(modIds: string[], afterThumbnails: boolean)
 export function useRefreshCatalogue() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => unwrap(commands.browseMods(defaultBrowseQuery(), null, true)),
+    mutationFn: () => unwrap(commands.browseMods(defaultBrowseQuery(), [], true)),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: queryKeys.browse });
       void client.invalidateQueries({ queryKey: queryKeys.facets });
