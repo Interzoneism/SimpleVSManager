@@ -43,6 +43,7 @@ const env: DetectedEnvironment = {
     customShortcutPath: null,
     legacyShortcutImported: true,
     handleInstallLinks: true,
+    modShelves: [],
     configLinks: {},
     lastRunVersion: null,
   },

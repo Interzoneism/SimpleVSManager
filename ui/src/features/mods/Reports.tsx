@@ -3,6 +3,7 @@ import type { VoteOption, VoteSummary } from "../../bindings";
 import { useCloudStatus, useModReports, useSubmitModReport } from "../../api";
 import { Icon } from "../../components/Icon";
 import { useErrorToast } from "../../components/Toast";
+import { DetailsSection } from "./DetailsSection";
 
 export const REPORT_OPTIONS: { value: VoteOption; label: string; short: string }[] = [
   { value: "fullyFunctional", label: "Fully functional", short: "Works great" },
@@ -97,11 +98,7 @@ export function Reports({ modId, version }: { modId: string; version: string }) 
   };
 
   return (
-    <section className="details-section reports">
-      <div className="details-section-head">
-        <h3>Player reports</h3>
-        <span className="muted small">for v{version}</span>
-      </div>
+    <DetailsSection id="player-reports" title="Player reports" className="reports" aside={<span className="muted small">for v{version}</span>}>
 
       {reports.isPending && <p className="muted small">Loading…</p>}
       {reports.isError && <p className="error-text small">{reports.error.message}</p>}
@@ -222,6 +219,6 @@ export function Reports({ modId, version }: { modId: string; version: string }) 
       )}
 
       {!canReport && status.data?.legacyIdentity && <p className="muted small">Move your account to send reports.</p>}
-    </section>
+    </DetailsSection>
   );
 }

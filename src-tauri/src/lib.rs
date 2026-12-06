@@ -36,6 +36,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::set_game_directory,
             commands::set_data_directory,
             commands::set_close_after_launch,
+            commands::set_mod_shelves,
             commands::open_known_folder,
             commands::list_mods,
             commands::set_mods_active::<tauri::Wry>,

@@ -3,6 +3,8 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import type { InstalledMod, Os, UpdateProgress } from "../../bindings";
 import {
   useDeleteMods,
+  useEnvironment,
+  useSetModShelves,
   useModDb,
   useModlists,
   useMods,
@@ -26,7 +28,19 @@ import {
   type SortKey,
   type StatusFilter,
 } from "./modView";
-import { ModTable, ROW_SIZES, type RowSize } from "./ModTable";
+import { ModTable, ROW_SIZES, type RowSize, type ShelfHandlers } from "./ModTable";
+import {
+  addShelf,
+  buildShelfRows,
+  deleteShelf,
+  moveToShelf,
+  newShelfId,
+  nextShelfName,
+  reorderShelf,
+  shelfModId,
+  updateShelf,
+  type ShelfHeader,
+} from "./shelves";
 import { ModDetails } from "./ModDetails";
 import { UpdateDialog } from "./UpdateDialog";
 import { SaveModlistDialog } from "../modlists/SaveModlistDialog";
@@ -34,7 +48,7 @@ import { LoadModlistDialog } from "../modlists/LoadModlistDialog";
 import { ModlistPicker } from "../modlists/ModlistPicker";
 import { canQuickSwitch } from "../modlists/modlistView";
 import { quickSwitchNotice, showQuickSwitchToast, useQuickSwitch } from "../modlists/quickSwitch";
-import type { ModlistSummary } from "../../bindings";
+import type { ModShelf, ModlistSummary } from "../../bindings";
 import { Icon, type IconName } from "../../components/Icon";
 import { SplitWorkspace, useLayoutPreference } from "../../components/SplitWorkspace";
 import { copyText, useContextMenu } from "../../components/ContextMenu";
@@ -72,6 +86,11 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   const reveal = useRevealMod();
   const website = useOpenModWebsite();
   const openMenu = useContextMenu();
+  const env = useEnvironment();
+  const saveShelves = useSetModShelves();
+  const shelves = useMemo(() => env.data?.settings.modShelves ?? [], [env.data]);
+  const [otherCollapsed, setOtherCollapsed] = useLayoutPreference<boolean>("installed-other-collapsed", false);
+  const [renamingShelf, setRenamingShelf] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [rowSize, setRowSize] = useLayoutPreference<RowSize>("installed-row-size", "medium");
@@ -118,6 +137,10 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
     () => sortMods(filterMods(all, search, status, db), sortKey, sortDirection, db),
     [all, search, status, sortKey, sortDirection, db],
   );
+  const layout = useMemo(
+    () => buildShelfRows(all, visible, shelves, { filtering: search.trim() !== "" || status !== "all", expandAll: search.trim() !== "", otherCollapsed }),
+    [all, visible, shelves, search, status, otherCollapsed],
+  );
   const summary = useMemo(() => summarize(all), [all]);
   const updatable = useMemo(() => bulkUpdateKeys(all, db), [all, db]);
   const updateCount = all.filter((m) => db.get(m.key)?.update).length;
@@ -125,7 +148,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   const selectedMods = all.filter((m) => selected.has(m.key));
   // Toggling doesn't lock the table: toggles are queued and shown right away.
   const busy = deleteMods.isPending || updateMods.isPending;
-  const actionError = setActive.error ?? deleteMods.error ?? updateMods.error ?? reveal.error ?? website.error;
+  const actionError = saveShelves.error ?? setActive.error ?? deleteMods.error ?? updateMods.error ?? reveal.error ?? website.error;
   useErrorToast(actionError);
 
   const onSort = (key: SortKey) => {
@@ -157,8 +180,19 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
     if (selectedMods.length && !busy) void remove(selectedMods);
   }, enabled);
 
+  const editShelves = (next: ModShelf[]) => saveShelves.mutate(next);
+  const shelfOfMod = (mod: InstalledMod) => shelves.find((s) => s.modIds.includes(shelfModId(mod))) ?? null;
+  const newShelf = (targets: InstalledMod[]) => {
+    const id = newShelfId();
+    editShelves(addShelf(shelves, id, nextShelfName(shelves), targets.map(shelfModId)));
+    setRenamingShelf(id);
+  };
+
   const onRowMenu = (event: MouseEvent<HTMLDivElement>, mod: InstalledMod) => {
     const targets = selected.has(mod.key) ? selectedMods : [mod];
+    const ids = targets.map(shelfModId);
+    const current = new Set(targets.map((t) => shelfOfMod(t)?.id ?? null));
+    const onlyShelf = current.size === 1 ? [...current][0] : undefined;
     const multiple = targets.length > 1;
     const enable = targets.filter((item) => canToggleMod(item) && !item.isActive);
     const disable = targets.filter((item) => canToggleMod(item) && item.isActive);
@@ -168,12 +202,70 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
       disable.length > 0 && { label: multiple ? "Disable selected" : "Disable", disabled: busy, run: () => toggle(disable, false) },
       updates.length > 0 && { label: multiple ? "Update selected…" : "Update…", disabled: busy, run: () => setDialogMods(updates) },
     ], [
+      { label: multiple ? "New shelf from selected" : "New shelf with this mod", run: () => newShelf(targets) },
+      ...shelves.filter((s) => s.id !== onlyShelf).map((s) => ({ label: `Move to “${s.name}”`, run: () => editShelves(moveToShelf(shelves, ids, s.id)) })),
+      [...current].some((id) => id != null) && { label: "Take off shelf", run: () => editShelves(moveToShelf(shelves, ids, null)) },
+    ], [
       !multiple && { label: "Show in folder", run: () => reveal.mutate(mod.key) },
       !multiple && !!mod.website && { label: "Open website", run: () => website.mutate(mod.key) },
       !multiple && !!onEditConfig && !!mod.modId && { label: "Edit config…", run: () => onEditConfig(mod.modId) },
       { label: multiple ? "Copy file paths" : "Copy file path", run: () => copyText(targets.map((item) => item.sourcePath).join("\n")) },
     ], [
       { label: multiple ? "Delete selected…" : "Delete…", danger: true, disabled: busy, run: () => remove(targets) },
+    ]]);
+  };
+
+  const shelfHandlers: ShelfHandlers | undefined = shelves.length === 0 ? undefined : {
+    rows: layout.rows,
+    renaming: renamingShelf,
+    onStartRename: setRenamingShelf,
+    onRename: (id, name) => {
+      setRenamingShelf(null);
+      if (name && name !== shelves.find((s) => s.id === id)?.name) editShelves(updateShelf(shelves, id, { name }));
+    },
+    onToggleCollapsed: (header) => {
+      if (header.shelf) editShelves(updateShelf(shelves, header.shelf.id, { collapsed: !header.collapsed }));
+      else setOtherCollapsed(!header.collapsed);
+    },
+    onSelect: (header, additive) => {
+      const keys = header.mods.map((m) => m.key);
+      setSelected(new Set(additive ? [...selected, ...keys] : keys));
+    },
+    onSetActive: (targets, active) => toggle(targets, active),
+    onMenu: (event, header) => onShelfMenu(event, header),
+    onDropMods: (keys, shelfId) => {
+      const moving = new Set(keys);
+      editShelves(moveToShelf(shelves, all.filter((m) => moving.has(m.key)).map(shelfModId), shelfId));
+    },
+    onDropShelf: (id, before) => editShelves(reorderShelf(shelves, id, before)),
+  };
+
+  const onShelfMenu = (event: MouseEvent<HTMLDivElement>, header: ShelfHeader) => {
+    const { shelf, installed } = header;
+    const enable = installed.filter((m) => canToggleMod(m) && !m.isActive);
+    const disable = installed.filter((m) => canToggleMod(m) && m.isActive);
+    const index = shelf ? shelves.findIndex((s) => s.id === shelf.id) : -1;
+    const allCollapsed = shelves.every((s) => s.collapsed) && otherCollapsed;
+    openMenu(event, shelf ? `Shelf ${shelf.name}` : "Other mods", [[
+      { label: "Select all", disabled: header.mods.length === 0, run: () => setSelected(new Set(header.mods.map((m) => m.key))) },
+      { label: `Enable all (${enable.length})`, disabled: busy || enable.length === 0, run: () => toggle(enable, true) },
+      { label: `Disable all (${disable.length})`, disabled: busy || disable.length === 0, run: () => toggle(disable, false) },
+    ], [
+      { label: header.collapsed ? "Expand" : "Collapse", run: () => shelfHandlers?.onToggleCollapsed(header) },
+      {
+        label: allCollapsed ? "Expand all shelves" : "Collapse all shelves",
+        run: () => {
+          editShelves(shelves.map((s) => ({ ...s, collapsed: !allCollapsed })));
+          setOtherCollapsed(!allCollapsed);
+        },
+      },
+    ], [
+      !!shelf && { label: "Rename", run: () => setRenamingShelf(shelf.id) },
+      !!shelf && index > 0 && { label: "Move up", run: () => editShelves(reorderShelf(shelves, shelf.id, shelves[index - 1].id)) },
+      !!shelf && index < shelves.length - 1 && { label: "Move down", run: () => editShelves(reorderShelf(shelves, shelf.id, shelves[index + 2]?.id ?? null)) },
+      { label: selectedMods.length ? `New shelf from selected (${selectedMods.length})` : "New shelf", run: () => newShelf(selectedMods) },
+    ], [
+      !!shelf && { label: "Delete shelf (keeps the mods)", danger: true, run: () => editShelves(deleteShelf(shelves, shelf.id)) },
     ]]);
   };
 
@@ -296,7 +388,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
           )}
           <ModTable
             os={os}
-            mods={visible}
+            mods={layout.order}
             db={db}
             progress={progress}
             onUpdate={(m) => setDialogMods([m])}
@@ -309,6 +401,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
             onRowMenu={onRowMenu}
             busy={busy}
             rowSize={rowSize}
+            shelves={shelfHandlers}
             empty={all.length === 0 ? (
               <div className="empty-state">
                 <p>No mods installed yet.</p>
