@@ -372,33 +372,34 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
                 <Icon name="save" />Save current mods…
               </button>
             </div>
-            <div className="header-spacer" />
-            <span className={`muted small update-check-status${checking ? " checking" : ""}`} aria-live="polite">
-              {checking
-                ? "Checking the Mod DB…"
-                : dbState?.offline
-                  ? "Offline mode"
-                  : lastChecked > 0
-                    ? `Checked ${formatAgo(lastChecked)}`
-                    : ""}
-            </span>
-            <button
-              type="button"
-              data-page-refresh
-              disabled={checking || busy || dbState?.offline}
-              title={dbState?.offline ? "Offline mode is on" : undefined}
-              onClick={() => refreshDb.mutate("force")}
-            >
-              <Icon name="refresh" />Check for updates
-            </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={updatable.length === 0 || busy}
-              onClick={() => setDialogMods(all.filter((m) => updatable.includes(m.key)))}
-            >
-              <Icon name="update" />Manage updates{updatable.length > 0 ? ` (${updatable.length})` : ""}
-            </button>
+            <div className="library-update-actions" role="group" aria-label="Mod updates">
+              <span className={`muted small update-check-status${checking ? " checking" : ""}`} aria-live="polite">
+                {checking
+                  ? "Checking the Mod DB…"
+                  : dbState?.offline
+                    ? "Offline mode"
+                    : lastChecked > 0
+                      ? `Checked ${formatAgo(lastChecked)}`
+                      : ""}
+              </span>
+              <button
+                type="button"
+                data-page-refresh
+                disabled={checking || busy || dbState?.offline}
+                title={dbState?.offline ? "Offline mode is on" : undefined}
+                onClick={() => refreshDb.mutate("force")}
+              >
+                <Icon name="refresh" />Check for updates
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={updatable.length === 0 || busy}
+                onClick={() => setDialogMods(all.filter((m) => updatable.includes(m.key)))}
+              >
+                <Icon name="update" />Manage updates{updatable.length > 0 ? ` (${updatable.length})` : ""}
+              </button>
+            </div>
           </div>
           {!mods.data.clientSettingsFound && (
             <p className="notice">

@@ -88,9 +88,9 @@ export function TableHeader<Id extends string, Sort extends string>({ table, sor
         <div key={c.id} role="columnheader" className={`cell col-${c.id}`}
           aria-sort={c.sort && sortKey === c.sort ? (sortDirection === "asc" ? "ascending" : "descending") : undefined}>
           {c.sort ? (
-            <button type="button" className="sort-button" onClick={() => onSort(c.sort!)}>
-              {c.label}
-              {sortKey === c.sort && <span aria-hidden>{sortDirection === "asc" ? " ▲" : " ▼"}</span>}
+            <button type="button" className="sort-button" title={c.label} onClick={() => onSort(c.sort!)}>
+              <span className="sort-label">{c.label}</span>
+              {sortKey === c.sort && <span aria-hidden="true">{sortDirection === "asc" ? "▲" : "▼"}</span>}
             </button>
           ) : (
             <span className="sr-only">{c.label}</span>

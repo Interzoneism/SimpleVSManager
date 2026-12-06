@@ -3,6 +3,7 @@ import type { ModlistModCard } from "../../bindings";
 import { useModlistModCards } from "../../api";
 import { useContextMenu } from "../../components/ContextMenu";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
+import { shortSideLabel } from "../../lib/format";
 import type { TableColumnDef } from "../../lib/tableColumns";
 import { ROW_SIZES, useRowSizePreference, type RowSize } from "../mods/ModTable";
 import { Logo } from "../browser/ModBrowser";
@@ -134,8 +135,8 @@ export function ModlistModsTable<R extends ModlistTableRow>(props: {
             <span className="mod-name-button">
               <Logo url={r.logoUrl ?? card?.logoUrl ?? null} className="mod-icon" />
               <span className="mod-name">
-                <span className="mod-title">{name}</span>
-                <span className="mod-id">{r.modId}</span>
+                <span className="mod-title" title={name}>{name}</span>
+                <span className="mod-id" title={r.modId}>{r.modId}</span>
               </span>
             </span>
           </div>
@@ -161,7 +162,7 @@ export function ModlistModsTable<R extends ModlistTableRow>(props: {
       case "author":
       case "side": {
         const v = r[id] ?? card?.[id] ?? "";
-        return <div key={id} className={`cell col-${id}`} role="gridcell" title={v || undefined}>{v}</div>;
+        return <div key={id} className={`cell col-${id}`} role="gridcell" title={v || undefined}>{id === "side" ? shortSideLabel(v) : v}</div>;
       }
     }
   };

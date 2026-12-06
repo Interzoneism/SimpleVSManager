@@ -277,8 +277,6 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
           </button>
           <button type="button" onClick={() => void doImport()} disabled={importFile.isPending}><Icon name="import" />Import file…</button>
           <button type="button" onClick={() => openFolder.mutate("modlists")}><Icon name="folder" />Open folder</button>
-        </div>
-        <div className="mods-toolbar wrap">
           <input
             type="search"
             className="search"

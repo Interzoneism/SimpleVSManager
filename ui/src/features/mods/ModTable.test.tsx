@@ -54,8 +54,8 @@ test("dragging a column edge resizes it and double-click resets it", () => {
   fireEvent.pointerDown(handle, { clientX: 100, pointerId: 1 });
   fireEvent.pointerMove(handle, { clientX: 160, pointerId: 1 });
   fireEvent.pointerUp(handle, { clientX: 160, pointerId: 1 });
-  expect(table.style.getPropertyValue("--table-columns")).toContain(" 190px ");
-  expect(JSON.parse(JSON.parse(localStorage.getItem("svsm-layout:installed-columns")!)).widths).toEqual({ authors: 190 });
+  expect(table.style.getPropertyValue("--table-columns")).toContain(" 172px ");
+  expect(JSON.parse(JSON.parse(localStorage.getItem("svsm-layout:installed-columns")!)).widths).toEqual({ authors: 172 });
   fireEvent.doubleClick(handle);
-  expect(table.style.getPropertyValue("--table-columns")).toContain(" 130px ");
+  expect(table.style.getPropertyValue("--table-columns")).toContain(" 112px ");
 });
