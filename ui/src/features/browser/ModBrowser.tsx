@@ -38,6 +38,41 @@ const SORTS: { value: BrowseSort; label: string }[] = [
 
 const PAGE = 60;
 
+/** Sorts with a meaningful other way round. (Best match and suggestions only go one way.) */
+function directionLabels(sort: BrowseSort): [normal: string, reversed: string] | null {
+  switch (sort) {
+    case "downloads":
+    case "follows":
+    case "trending":
+    case "comments":
+      return ["Highest first", "Lowest first"];
+    case "recentlyUpdated":
+    case "recentlyAdded":
+      return ["Newest first", "Oldest first"];
+    case "name":
+      return ["A to Z", "Z to A"];
+    default:
+      return null;
+  }
+}
+
+/** "Any game version", "For 1.21.6", or "For 1.21.6, 1.21.5" / "For 3 game versions". */
+export function gameVersionsLabel(versions: string[]): string {
+  if (versions.length === 0) return "Any game version";
+  if (versions.length <= 2) return `For ${versions.join(", ")}`;
+  return `For ${versions.length} game versions`;
+}
+
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
+
+/** The picked game versions; an older single pick (a string) carries over. */
+function recallGameVersions(): string[] {
+  const list = recall<string[] | null>("browse-game-versions", null, (v): v is string[] => isStringList(v));
+  if (list) return list;
+  const single = recall("browse-game-version", "");
+  return single ? [single] : [];
+}
+
 /** A remembered query is only used if it still looks like one. (Seed mods are filled in fresh.) */
 function isBrowseQuery(v: unknown): v is BrowseQuery {
   const q = v as BrowseQuery;
@@ -68,10 +103,10 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
     ...recall("browse-query", defaultBrowseQuery(), isBrowseQuery),
     seedModIds: [],
   }));
-  const [gameVersion, setGameVersion] = useState<string>(() => recall("browse-game-version", ""));
+  const [gameVersions, setGameVersions] = useState<string[]>(recallGameVersions);
   useEffect(() => remember("browse-text", text), [text]);
   useEffect(() => remember("browse-query", query), [query]);
-  useEffect(() => remember("browse-game-version", gameVersion), [gameVersion]);
+  useEffect(() => remember("browse-game-versions", gameVersions), [gameVersions]);
   const [selected, setSelected] = useState<BrowseEntry | null>(null);
   const debouncedText = useDebounced(text, 200);
 
@@ -82,11 +117,18 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
   // "Suggested for you" is based on the modlist being built, else (empty list) the installed mods.
   const suggested = query.sort === "suggested";
   const seedKey = suggested && b.open ? [...inList].sort().join("\n") : "";
+  const direction = directionLabels(query.sort);
   const effective = useMemo(
-    () => ({ ...query, text: debouncedText, seedModIds: seedKey ? seedKey.split("\n") : [] }),
+    () => ({
+      ...query,
+      text: debouncedText,
+      seedModIds: seedKey ? seedKey.split("\n") : [],
+      // Best match and suggestions always go best first.
+      reverse: query.reverse && directionLabels(query.sort) !== null,
+    }),
     [query, debouncedText, seedKey],
   );
-  const results = useBrowseMods(effective, gameVersion || null, enabled);
+  const results = useBrowseMods(effective, gameVersions, enabled);
   const facets = useBrowseFacets(enabled);
   const refresh = useRefreshCatalogue();
   const prefs = useUpdatePreferences();
@@ -95,12 +137,28 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
   const openMenu = useContextMenu();
 
   // New search: back to the first page. (Not when the page comes back with its old search.)
-  const lastSearch = useRef({ debouncedText, gameVersion });
+  const versionKey = gameVersions.join("\n");
+  const lastSearch = useRef({ debouncedText, versionKey });
   useEffect(() => {
-    if (lastSearch.current.debouncedText === debouncedText && lastSearch.current.gameVersion === gameVersion) return;
-    lastSearch.current = { debouncedText, gameVersion };
+    if (lastSearch.current.debouncedText === debouncedText && lastSearch.current.versionKey === versionKey) return;
+    lastSearch.current = { debouncedText, versionKey };
     setQuery((q) => ({ ...q, limit: PAGE }));
-  }, [debouncedText, gameVersion]);
+  }, [debouncedText, versionKey]);
+
+  const versionChoices = facets.data?.gameVersions ?? [];
+  const toggleVersion = (v: string) =>
+    setGameVersions((vs) => {
+      if (vs.includes(v)) return vs.filter((x) => x !== v);
+      // Kept in the list's order (newest first), so the label reads the same however they were picked.
+      const next = new Set([...vs, v]);
+      const ordered = versionChoices.filter((x) => next.has(x));
+      return [...ordered, ...[...next].filter((x) => !ordered.includes(x))];
+    });
+  const openVersionMenu = (event: MouseEvent<HTMLButtonElement>) =>
+    openMenu(event, "Game versions", [
+      [{ label: "Any game version", checked: gameVersions.length === 0, run: () => setGameVersions([]) }],
+      versionChoices.map((v) => ({ label: v, checked: gameVersions.includes(v), keepOpen: true, run: () => toggleVersion(v) })),
+    ], { below: true });
 
   const set = <K extends keyof BrowseQuery>(k: K, v: BrowseQuery[K]) => setQuery((q) => ({ ...q, [k]: v, limit: PAGE }));
   const page = results.data;
@@ -177,13 +235,27 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <select aria-label="Sort by" value={query.sort} onChange={(e) => set("sort", e.target.value as BrowseSort)}>
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <span className="sort-control">
+            <select aria-label="Sort by" value={query.sort} onChange={(e) => set("sort", e.target.value as BrowseSort)}>
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+            {direction && (
+              <button
+                type="button"
+                className="sort-direction"
+                aria-label={`Sort order: ${direction[query.reverse ? 1 : 0]}`}
+                title={`Showing ${direction[query.reverse ? 1 : 0].toLowerCase()}. Click for ${direction[query.reverse ? 0 : 1].toLowerCase()}.`}
+                onClick={() => set("reverse", !query.reverse)}
+              >
+                <Icon name={query.reverse ? "chevronUp" : "chevronDown"} />
+                {direction[query.reverse ? 1 : 0]}
+              </button>
+            )}
+          </span>
           <select
             aria-label="Category"
             value={query.tags[0] ?? ""}
@@ -196,14 +268,16 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
               </option>
             ))}
           </select>
-          <select aria-label="Game version" value={gameVersion} onChange={(e) => setGameVersion(e.target.value)}>
-            <option value="">Any game version</option>
-            {(facets.data?.gameVersions ?? []).map((v) => (
-              <option key={v} value={v}>
-                For {v}
-              </option>
-            ))}
-          </select>
+          <button
+            type="button"
+            className={`select-button${gameVersions.length ? " active" : ""}`}
+            aria-label={`Game versions: ${gameVersionsLabel(gameVersions)}`}
+            aria-haspopup="menu"
+            title={gameVersions.length > 2 ? gameVersions.join(", ") : "Pick one or more game versions"}
+            onClick={openVersionMenu}
+          >
+            {gameVersionsLabel(gameVersions)}
+          </button>
           <select aria-label="Side" value={query.side ?? ""} onChange={(e) => set("side", e.target.value || null)}>
             <option value="">Client and server</option>
             <option value="both">Both sides</option>

@@ -1415,6 +1415,26 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 .profile-create-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .profile-create-row input { flex: 1 1 180px; min-width: 0; }
 
+/* Mod DB toolbar: sort order toggle beside the sort dropdown, and the game version picker. */
+.sort-control { display: inline-flex; align-items: center; gap: 4px; }
+.sort-direction { padding: 7px 10px; gap: 4px; }
+.select-button {
+  justify-content: flex-start;
+  padding-right: 34px;
+  background-color: var(--palette-base-surface-shadowed);
+  border-color: var(--palette-bevel-shadow);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--palette-grey) 50%),
+    linear-gradient(135deg, var(--palette-grey) 50%, transparent 50%);
+  background-position: calc(100% - 19px) 52%, calc(100% - 14px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.select-button.active { border-color: var(--palette-accent-primary); }
+
 /* --- Collapsible sections in the Installed mods details panel --- */
 .details-section.collapsible > .details-section-head { align-items: center; }
 .details-section.collapsible.collapsed > .details-section-head { margin-bottom: 0; }

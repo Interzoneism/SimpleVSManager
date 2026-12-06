@@ -288,11 +288,12 @@ async browseFacets() : Promise<Result<BrowseFacets, AppError>> {
 },
 /**
  * Searches the Mod DB catalogue (cached locally; `refresh` downloads it again).
- * `gameVersion` limits results to mods with a release for that game version.
+ * `gameVersions` limits results to mods with a release for any of those game versions
+ * (empty = any game version).
  */
-async browseMods(query: BrowseQuery, gameVersion: string | null, refresh: boolean) : Promise<Result<BrowsePage, AppError>> {
+async browseMods(query: BrowseQuery, gameVersions: string[], refresh: boolean) : Promise<Result<BrowsePage, AppError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("browse_mods", { query, gameVersion, refresh }) };
+    return { status: "ok", data: await TAURI_INVOKE("browse_mods", { query, gameVersions, refresh }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
