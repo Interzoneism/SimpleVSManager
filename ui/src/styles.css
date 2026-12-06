@@ -1366,3 +1366,11 @@ button.toast-close:hover:not(:disabled) { color: var(--palette-white); }
 .launch-progress { min-width: min(420px, 80vw); }
 .launch-progress progress { width: 100%; }
 .launch-started { display: flex; align-items: center; gap: 6px; color: var(--palette-success); }
+
+/* --- Collapsible sections in the Installed mods details panel --- */
+.details-section.collapsible > .details-section-head { align-items: center; }
+.details-section.collapsible.collapsed > .details-section-head { margin-bottom: 0; }
+.details-section.collapsible h3 { font-size: 14px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--palette-white); }
+button.details-section-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; }
+button.details-section-toggle:hover:not(:disabled) { background: transparent; color: var(--accent); }
+.details-section-toggle > .ui-icon { color: var(--palette-grey); flex: none; }

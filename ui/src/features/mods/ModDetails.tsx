@@ -6,6 +6,7 @@ import { iconUrl } from "../../lib/iconUrl";
 import { canToggleMod, modStatus, statusLabel, type DbIndex } from "./modView";
 import { Changelog, summarizeVersions } from "./UpdateDialog";
 import { Reports } from "./Reports";
+import { DetailsSection } from "./DetailsSection";
 import { FixDependencies } from "./FixDependencies";
 import { Icon } from "../../components/Icon";
 import { CloseDetails } from "../../components/SplitWorkspace";
@@ -163,7 +164,7 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
         />
       )}
 
-      <Section title="About this file">
+      <DetailsSection id="about-file" title="About this file" defaultCollapsed>
         <dl className="details-facts">
           <dt>Mod ID</dt>
           <dd>{mod.modId || "—"}</dd>
@@ -197,7 +198,7 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
             </>
           )}
         </dl>
-      </Section>
+      </DetailsSection>
     </aside>
   );
 }
@@ -211,18 +212,6 @@ function DetailsHeader({ title, onClose }: { title: string; onClose: () => void 
       <h2>{title}</h2>
       <CloseDetails onClose={onClose} />
     </div>
-  );
-}
-
-function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="details-section">
-      <div className="details-section-head">
-        <h3>{title}</h3>
-        {aside}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -248,9 +237,9 @@ function ModDbPanel(props: {
 
   if (!summary) {
     return (
-      <Section title="Mod DB">
+      <DetailsSection id="versions-info" title="Versions and info" defaultCollapsed>
         <p className="muted small">Not found on the Mod DB.</p>
-      </Section>
+      </DetailsSection>
     );
   }
 
@@ -261,8 +250,10 @@ function ModDbPanel(props: {
   const upToDate = !summary.update && summary.latestVersion && summary.latestVersion === mod.version;
 
   return (
-    <Section
-      title="Mod DB"
+    <DetailsSection
+      id="versions-info"
+      title="Versions and info"
+      defaultCollapsed
       aside={summary.pageUrl && (
         <button type="button" className="link-button small" onClick={() => openUrl.mutate(summary.pageUrl!)}><Icon name="external" size={13} />Open page</button>
       )}
@@ -352,6 +343,6 @@ function ModDbPanel(props: {
         <Changelog modId={mod.modId} installed={mod.version} target={picked || summary.update!.version} collapsed />
       )}
       {details.data?.error && <p className="warn-text small">{details.data.error}</p>}
-    </Section>
+    </DetailsSection>
   );
 }
