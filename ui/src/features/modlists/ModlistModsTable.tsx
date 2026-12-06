@@ -2,10 +2,9 @@ import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type
 import type { ModlistModCard } from "../../bindings";
 import { useModlistModCards } from "../../api";
 import { useContextMenu } from "../../components/ContextMenu";
-import { useLayoutPreference } from "../../components/SplitWorkspace";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
 import type { TableColumnDef } from "../../lib/tableColumns";
-import { ROW_SIZES, type RowSize } from "../mods/ModTable";
+import { ROW_SIZES, useRowSizePreference, type RowSize } from "../mods/ModTable";
 import { Logo } from "../browser/ModBrowser";
 import { libraryStatus, sortRows, type ModlistSortKey, type ModlistTableRow } from "./modlistTable";
 
@@ -36,7 +35,7 @@ export function RowSizePicker({ value, onChange }: { value: RowSize; onChange: (
 }
 
 /** Row size of a modlist table, saved under `key`. */
-export const useRowSize = (key: string) => useLayoutPreference<RowSize>(key, "small");
+export const useRowSize = (key: string) => useRowSizePreference(key, "small");
 
 export type RowMenu = (ids: string[], row: ModlistTableRow, card: ModlistModCard | undefined) => Parameters<ReturnType<typeof useContextMenu>>[2];
 
@@ -78,7 +77,7 @@ export function ModlistModsTable<R extends ModlistTableRow>(props: {
   const selected = useMemo(() => new Set(ids.filter((id) => selection.has(id))), [ids, selection]);
   const anchor = useRef<string | null>(null);
   const openMenu = useContextMenu();
-  const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.small;
+  const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.large;
 
   const onRowClick = (e: MouseEvent, id: string) => {
     if (props.endedDrag?.()) return;

@@ -6,6 +6,7 @@ import { canToggleMod, latestShown, modStatus, modTags, statusLabel, type DbInde
 import { formatDateTime } from "../../lib/format";
 import { COLUMN_DEFS, type ColumnId } from "./columns";
 import { TableHeader, useColumnLayout } from "../../components/TableHeader";
+import { useLayoutPreference } from "../../components/SplitWorkspace";
 import { Icon } from "../../components/Icon";
 import { Switch } from "../../components/Switch";
 import { usePointerDrag, type DragPoint } from "../../components/pointerDrag";
@@ -21,6 +22,31 @@ export const ROW_SIZES: Record<RowSize, { row: number; icon: number; label: stri
   medium: { row: 68, icon: 48, label: "Medium" },
   large: { row: 88, icon: 66, label: "Large" },
 };
+
+/**
+ * Large became the default row size in 3.0.6. The old default was saved automatically on first
+ * run, so a saved old default most likely means the user never picked one: move it to Large once.
+ * A size picked after this runs (the old default included) is kept.
+ */
+function migrateRowSizeDefault(key: string, oldDefault: RowSize) {
+  try {
+    const marker = `svsm-layout:${key}:default-large`;
+    if (localStorage.getItem(marker)) return;
+    const storageKey = `svsm-layout:${key}`;
+    if (localStorage.getItem(storageKey) === JSON.stringify(oldDefault)) {
+      localStorage.setItem(storageKey, JSON.stringify("large"));
+    }
+    localStorage.setItem(marker, "1");
+  } catch {
+    // Storage unavailable: the hook falls back to Large anyway.
+  }
+}
+
+/** Row size of a list, saved under `key`, Large by default. */
+export function useRowSizePreference(key: string, oldDefault: RowSize) {
+  useState(() => migrateRowSizeDefault(key, oldDefault));
+  return useLayoutPreference<RowSize>(key, "large");
+}
 
 
 interface Props {
@@ -70,7 +96,7 @@ export function ModTable(props: Props) {
   const { mods, selected, onSelectionChange, shelves } = props;
   const scrollRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<string | null>(null);
-  const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.medium;
+  const size = ROW_SIZES[props.rowSize] ?? ROW_SIZES.large;
   const rowHeight = size.row;
   const rows: ShelfRow[] = shelves?.rows ?? mods.map((mod) => ({ kind: "mod", mod, shelfId: null }));
   const colorOfShelf = new Map(rows.flatMap((row) => (row.kind === "shelf" && row.shelf ? [[row.shelf.id, shelfColor(row.shelf)] as const] : [])));
