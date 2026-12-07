@@ -37,6 +37,19 @@
   --bevel-light: color-mix(in srgb, var(--palette-bevel-highlight) 62%, transparent);
   --bevel-dark: color-mix(in srgb, var(--palette-bevel-shadow) 70%, transparent);
   --material-bevel: inset 0 1px var(--bevel-light), inset 0 -1px var(--bevel-dark);
+  /*
+   * Buttons and text fields: a 1px two-tone edge like Vintage Story's own GUI. Buttons are raised
+   * (light top/left, dark bottom/right) on a fill a shade darker than the panel; fields are sunken
+   * (the reverse) on a slightly warmer, lighter fill. Everything is mixed from the palette.
+   */
+  --edge-light: color-mix(in srgb, #fff 50%, var(--surface));
+  --edge-dark: color-mix(in srgb, #000 25%, var(--surface));
+  --button-fill: color-mix(in srgb, #000 10%, var(--surface));
+  --button-fill-hover: color-mix(in srgb, #fff 6%, var(--surface));
+  --field-fill: color-mix(in srgb, var(--logo-brown) 12%, var(--surface));
+  --edge-raised: var(--edge-light) var(--edge-dark) var(--edge-dark) var(--edge-light);
+  --edge-sunken: var(--edge-dark) var(--edge-light) var(--edge-light) var(--edge-dark);
+  --control-radius: 6px;
   --radius: 4px;
   --workspace-padding: clamp(16px, 2.1vw, 32px);
 
@@ -89,6 +102,11 @@
   --palette-warning: #a86f0c;
   --palette-success: #3c8a2c;
   --on-accent: #fff;
+  --edge-light: #fff;
+  --edge-dark: color-mix(in srgb, #000 28%, var(--surface));
+  --button-fill: color-mix(in srgb, #000 5%, var(--surface));
+  --button-fill-hover: color-mix(in srgb, #000 9%, var(--surface));
+  --field-fill: #fff;
 }
 
 :root[data-theme="custom"] { --on-accent: var(--canvas); }
