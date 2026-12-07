@@ -410,10 +410,13 @@ button.nav-button {
 .rows-large .mod-title { font-size: 16px; }
 .rows-large .mod-id, .rows-medium .mod-id { font-size: 12px; }
 .row-size button { min-width: 30px; padding: 4px 8px; }
-.mod-icon.placeholder { font-size: calc(var(--mod-icon-size, 32px) * 0.45); }
-.mod-icon.placeholder, .details-icon.placeholder {
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--palette-interactive-surface); color: var(--palette-grey); font-weight: 600;
+/* No icon: the mod's initials in a sunken slot, like an empty Vintage Story inventory slot. */
+.mod-icon.placeholder { font-size: calc(var(--mod-icon-size, 32px) * 0.34); }
+.mod-icon.placeholder, .details-icon.placeholder, .drag-ghost-icon.placeholder, .card-logo.placeholder {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  background: var(--field-fill); border: 1px solid; border-color: var(--edge-sunken);
+  color: color-mix(in srgb, var(--palette-grey) 75%, transparent); font-weight: 600; line-height: 1; letter-spacing: 0.02em;
+  user-select: none;
 }
 .mod-name-button, .mod-name-button:hover:not(:disabled) {
   width: 100%; justify-content: flex-start; min-width: 0; padding: 3px 0;
@@ -527,7 +530,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 }
 .mod-card.selected { border-color: var(--accent); background: var(--selection); }
 .card-logo { width: min(104px, 33%); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius); flex: none; background: var(--palette-interactive-surface); }
-.card-logo.placeholder { display: inline-flex; align-items: center; justify-content: center; font-size: 38px; color: var(--palette-grey); }
+.card-logo.placeholder { font-size: 34px; }
 .card-body { display: flex; flex-direction: column; flex: 1; align-self: stretch; min-width: 0; gap: 4px; }
 .card-body > .muted { margin: 0; }
 .card-title, .card-summary { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -551,7 +554,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 .db-card-thumb { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; flex: none; background: var(--palette-interactive-surface); }
 .db-card-thumb img { position: absolute; top: 0; left: 0; width: 100%; height: auto; }
 .db-card-thumb.placeholder { display: flex; align-items: center; justify-content: center; }
-.db-card-thumb.placeholder span { font-size: 64px; font-weight: 600; color: var(--palette-grey); opacity: 0.7; }
+.db-card-thumb.placeholder span { font-size: 48px; font-weight: 600; letter-spacing: 0.02em; color: var(--palette-grey); opacity: 0.5; }
 .db-card-badges { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 5px; pointer-events: none; }
 .db-card-badge {
   padding: 1px 8px; border-radius: var(--radius); font-size: 11.5px; font-weight: 600; line-height: 1.6;
@@ -928,6 +931,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .mod-details > .close-details { position: absolute; top: 10px; right: 10px; }
 .mod-details-head { display: flex; gap: 14px; align-items: flex-start; padding-right: 32px; margin-bottom: 12px; }
 .mod-details-head .details-icon { width: 76px; height: 76px; border-radius: var(--radius); }
+.mod-details-head .details-icon.placeholder { font-size: 24px; }
 .mod-details-title { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .mod-details-title h2 { margin: 0; font-size: 19px; line-height: 1.2; color: var(--palette-white); overflow-wrap: anywhere; }
 .mod-details-title p { margin: 0; }
@@ -1006,7 +1010,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .mod-window-hero img.main { position: relative; max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; }
 .mod-window-hero.has-shots img.main { cursor: zoom-in; }
 .mod-window-hero img.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(24px) brightness(0.45); transform: scale(1.15); }
-.mod-window-initial { font-size: 96px; font-weight: 600; color: var(--palette-grey); opacity: 0.6; }
+.mod-window-initial { font-size: 80px; font-weight: 600; letter-spacing: 0.02em; color: var(--palette-grey); opacity: 0.5; }
 .mod-window-hero .hero-nav, .mod-window-hero .hero-close {
   position: absolute; padding: 0; border: 0; border-radius: 50%; color: #fff;
   background: rgba(10, 12, 11, 0.55); backdrop-filter: blur(4px);
@@ -1141,7 +1145,7 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 }
 .drag-ghost > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .drag-ghost-icon { width: 28px; height: 28px; flex: none; border-radius: var(--radius); object-fit: cover; }
-.drag-ghost-icon.placeholder { display: inline-flex; align-items: center; justify-content: center; background: var(--palette-interactive-surface); color: var(--palette-grey); }
+.drag-ghost-icon.placeholder { font-size: 11px; }
 body.pointer-dragging, body.pointer-dragging * { cursor: grabbing !important; user-select: none; }
 /* Load/Save modlist controls in the Installed mods toolbar, right of the row-size switch. */
 .modlist-quick-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
