@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { BrowseEntry, ModDbScreenshot, UpdateProgress } from "../../bindings";
 import { useInstallMod, useModDbDetails, useOpenUrl, useUpdateProgress } from "../../api";
 import { formatCount, formatDate } from "../../lib/format";
+import { modInitials } from "../../lib/initials";
 import { linkClickHandler, sanitizeHtml } from "../../lib/html";
 import { Icon } from "../../components/Icon";
 import { progressLabel } from "../mods/InstalledMods";
@@ -107,7 +108,7 @@ export function ModDetailsWindow({ entry, thumbUrl, offline, onClose, onFavourit
                 />
               </>
             ) : (
-              <span className="mod-window-initial" aria-hidden>{entry.name.slice(0, 1).toUpperCase()}</span>
+              <span className="mod-window-initial" aria-hidden>{modInitials(entry.name)}</span>
             )}
             {count > 1 && (
               <>
