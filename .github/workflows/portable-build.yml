@@ -1,0 +1,41 @@
+name: Portable Windows build
+
+# Builds the portable Windows exe from the chosen branch and keeps it as an Actions artifact
+# (downloadable from the run page for 14 days). No release, tag or installer is made.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Portable exe (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        shell: bash
+        run: pnpm tauri build --no-bundle
+      - name: Rename
+        shell: bash
+        run: |
+          mkdir out
+          cp "target/release/Simple VS Manager.exe" "out/Simple VS Manager.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Simple-VS-Manager-portable
+          path: out/Simple VS Manager.exe
+          retention-days: 14
+          if-no-files-found: error
