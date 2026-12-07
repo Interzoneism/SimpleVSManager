@@ -1,17 +1,45 @@
 name: Portable Windows build
 
 # Builds the portable Windows exe from the chosen branch and keeps it as an Actions artifact
-# (downloadable from the run page for 14 days). No release, tag or installer is made.
+# (downloadable from the run page for 14 days). With "draft" on, the exe is also put on a
+# private *draft* release named "portable-build" (never published, no tag is created), so it
+# can be fetched where Actions artifact storage isn't reachable. Run with "delete_draft" to
+# remove that draft again.
 
 on:
   workflow_dispatch:
+    inputs:
+      draft:
+        description: Also attach the exe to the "portable-build" draft release
+        type: boolean
+        default: false
+      delete_draft:
+        description: Only delete the "portable-build" draft release (no build)
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
+  delete-draft:
+    name: Delete the portable-build draft
+    if: inputs.delete_draft
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$(gh release view portable-build --json isDraft --jq .isDraft 2>/dev/null)" = "true" ]; then
+            gh release delete portable-build --yes
+          else
+            echo "No portable-build draft."
+          fi
+
   windows:
     name: Portable exe (Windows)
+    if: ${{ !inputs.delete_draft }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,3 +67,16 @@ jobs:
           path: out/Simple VS Manager.exe
           retention-days: 14
           if-no-files-found: error
+      - name: Attach to the portable-build draft release
+        if: inputs.draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if draft=$(gh release view portable-build --json isDraft --jq .isDraft 2>/dev/null); then
+            [ "$draft" = "true" ] || { echo "::error::portable-build is published; refusing to touch it."; exit 1; }
+            gh release delete portable-build --yes
+          fi
+          cp "out/Simple VS Manager.exe" out/Simple-VS-Manager.exe
+          gh release create portable-build out/Simple-VS-Manager.exe --draft --target "$GITHUB_SHA" \
+            --title "Portable build (not a release)" --notes "Temporary draft made by the Portable Windows build workflow. Not for publishing."
