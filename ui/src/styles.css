@@ -1079,6 +1079,16 @@ button.cfg-add:hover:not(:disabled) { color: var(--palette-white); border-style:
 .card-followers .ui-icon { width: 17px; height: 17px; stroke-width: 2.2; }
 .card-followers strong { font-size: 15px; line-height: 1; font-weight: 700; color: var(--palette-white); font-variant-numeric: tabular-nums; }
 .card-following { color: var(--accent); }
+/* Upvote: a small button on the right, beside the last fact row (game version), so the revision
+ * line under it keeps its full width. It sits beside the card button, which can't hold another
+ * button; the last row leaves room for it. */
+.modlist-card-item.has-upvote { position: relative; }
+.modlist-card-item.has-upvote .modlist-card-lines > :last-child { padding-right: 92px; }
+.card-upvote { position: absolute; right: 12px; bottom: 38px; z-index: 3; min-height: 0; height: 24px; padding: 0 7px; gap: 4px; font-size: 12px; }
+.card-upvote .ui-icon { width: 13px; height: 13px; }
+.card-upvote strong { font-variant-numeric: tabular-nums; }
+:is(.card-upvote, .details-actions button).upvoted { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+:is(.card-upvote, .details-actions button).upvoted .ui-icon { fill: currentColor; }
 .card-following .ui-icon { width: 18px; height: 18px; stroke-width: 2.2; }
 /* Published saved modlists: a thicker, warmer border (1px less padding keeps the size) and a
  * cloud in the corner. */

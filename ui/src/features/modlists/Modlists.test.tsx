@@ -54,6 +54,8 @@ function online(name: string, mine: boolean): OnlineEntry {
       complete: true,
     },
     subscribers: 0,
+    upvotes: 0,
+    upvoted: false,
     subscribed: !mine,
     mine,
     localId: mine ? null : local.id,

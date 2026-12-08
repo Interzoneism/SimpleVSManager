@@ -4,8 +4,12 @@ import { iconThemeClass, ModlistIcon } from "./ModlistIcon";
 
 /** A modlist card: the title across the top, then the icon beside the facts. The description is
  * only in the details panel. */
-export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, date, badges, followers, following, published, stacked, selected, buttonRef, onSelect, onLoad, onContextMenu }: {
+export const UPVOTE_TIP = "Upvote modlists that someone has put effort into, so they show up above the rest. Upvotes are anonymous, and you don't need to have tried the modlist.";
+
+export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, date, badges, followers, following, published, stacked, upvote, selected, buttonRef, onSelect, onLoad, onContextMenu }: {
   title: string;
+  /** Community lists: an Upvote button in the bottom right corner, usable without opening the list. */
+  upvote?: { count: number; upvoted: boolean; disabled?: boolean; onToggle: () => void };
   /** How many players follow this list: a people icon and the count in the top right corner. */
   followers?: number;
   /** Follows an online modlist: a small icon in the top right corner. */
@@ -30,7 +34,7 @@ export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, dat
   onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
-    <li className={`modlist-card-item${stacked ? " stacked" : ""}`}>
+    <li className={`modlist-card-item${stacked ? " stacked" : ""}${upvote ? " has-upvote" : ""}`}>
       <button
         ref={buttonRef}
         type="button"
@@ -83,6 +87,19 @@ export function ModlistCard({ title, icon, iconColor, kindIcon, rows, facts, dat
           </span>
         </span>
       </button>
+      {upvote && (
+        <button
+          type="button"
+          className={`card-upvote${upvote.upvoted ? " upvoted" : ""}`}
+          title={upvote.upvoted ? `You upvoted this modlist. Click to take it back.\n\n${UPVOTE_TIP}` : UPVOTE_TIP}
+          aria-pressed={upvote.upvoted}
+          aria-label={`Upvote (${upvote.count})`}
+          disabled={upvote.disabled}
+          onClick={upvote.onToggle}
+        >
+          <Icon name="upvote" />Upvote{upvote.count > 0 && <strong>{upvote.count}</strong>}
+        </button>
+      )}
     </li>
   );
 }

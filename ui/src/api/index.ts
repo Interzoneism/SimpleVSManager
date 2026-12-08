@@ -15,6 +15,7 @@ import {
   type ModlistProgress,
   type ModlistSource,
   type ModlistSummary,
+  type OnlineListing,
   type SaveGroupRequest,
   type SaveModlistRequest,
   type SaveBuiltModlistRequest,
@@ -638,6 +639,22 @@ export const useHideOnline = () =>
   );
 export const useSaveOnlineCopy = () =>
   useCloudMutation((a: { registryId: string; follow: boolean }) => unwrap(commands.saveOnlineCopy(a.registryId, a.follow)));
+/** Upvotes a community modlist or takes it back; the card updates at once and rolls back on error. */
+export function useSetUpvote() {
+  const client = useQueryClient();
+  const patch = (registryId: string, upvoted: boolean) =>
+    client.setQueryData<OnlineListing>(["onlineModlists"], (old) => old && {
+      ...old,
+      entries: old.entries.map((o) => o.entry.registryId !== registryId || o.upvoted === upvoted
+        ? o
+        : { ...o, upvoted, upvotes: Math.max(0, o.upvotes + (upvoted ? 1 : -1)) }),
+    });
+  return useMutation({
+    mutationFn: (a: { registryId: string; upvote: boolean }) => unwrap(commands.setModlistUpvote(a.registryId, a.upvote)),
+    onMutate: (a) => patch(a.registryId, a.upvote),
+    onError: (_e, a) => patch(a.registryId, !a.upvote),
+  });
+}
 export const useSyncSubscription = () => useCloudMutation((id: string) => unwrap(commands.syncSubscription(id)));
 export const useUnsubscribe = () => useCloudMutation((id: string) => unwrap(commands.unsubscribe(id)));
 export const usePublishSaved = () => useCloudMutation((id: string) => unwrap(commands.publishSavedModlist(id)));

@@ -105,6 +105,17 @@
       }
     },
 
+    "modlistUpvotes": {
+      ".read": true,
+      "$entryId": {
+        ".write": "auth != null && !newData.exists() && root.child('registryOwners').child($entryId).val() == auth.uid",
+        "$voterId": {
+          ".write": "auth != null && (($voterId == auth.uid && (!newData.exists() || (root.child('registry').child($entryId).exists() && root.child('registryOwners').child($entryId).val() != auth.uid))) || (root.child('registryOwners').child($entryId).val() == auth.uid && !newData.exists()))",
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now"
+        }
+      }
+    },
+
     "compatVotes": {
       ".read": true,
       "$modKey": {
