@@ -291,16 +291,17 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             Hide installed
           </label>
           {page && <span className="muted small browse-list-info">{formatCount(page.total)} mods · list from {formatAgo(page.fetchedMs)}</span>}
-          <BuilderToggle />
-          <button
-            type="button"
-            className="toolbar-end"
-            disabled={refresh.isPending || offline}
-            title={offline ? "Offline mode is on" : undefined}
-            onClick={() => refresh.mutate()}
-          >
-            <Icon name="refresh" />{refresh.isPending ? "Refreshing…" : "Refresh"}
-          </button>
+          <span className="toolbar-end toolbar-group">
+            <BuilderToggle />
+            <button
+              type="button"
+              disabled={refresh.isPending || offline}
+              title={offline ? "Offline mode is on" : undefined}
+              onClick={() => refresh.mutate()}
+            >
+              <Icon name="refresh" />{refresh.isPending ? "Refreshing…" : "Refresh"}
+            </button>
+          </span>
         </div>
         {suggested && page?.suggestBasis && <SuggestBasisLine basis={page.suggestBasis} />}
         {results.error && (

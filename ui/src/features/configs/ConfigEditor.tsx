@@ -210,18 +210,6 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
             <Icon name="edit" size={13} />{describeMatch(match)}
           </button>
         )}
-        {isJson && tree !== null && (
-          <div className="segmented" role="group" aria-label="Editor">
-            <button type="button" aria-pressed={mode === "tree"} onClick={() => switchMode("tree")}><Icon name="lists" />Fields</button>
-            <button type="button" aria-pressed={mode === "text"} onClick={() => switchMode("text")}><Icon name="code" />Text</button>
-          </div>
-        )}
-        {inTree && (
-          <div className="search-field">
-            <Icon name="search" size={16} />
-            <input type="search" className="search" placeholder="Find a setting" aria-label="Find a setting" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
-        )}
         <div className="header-spacer" />
         {dirty && (
           <span className="cfg-changes" role="status">
@@ -247,6 +235,22 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
           <Icon name="save" />Save
         </button>
       </div>
+      {isJson && tree !== null && (
+        <div className="mods-toolbar cfg-toolbar-sub">
+          {isJson && tree !== null && (
+            <div className="segmented" role="group" aria-label="Editor">
+              <button type="button" aria-pressed={mode === "tree"} onClick={() => switchMode("tree")}><Icon name="lists" />Fields</button>
+              <button type="button" aria-pressed={mode === "text"} onClick={() => switchMode("text")}><Icon name="code" />Text</button>
+            </div>
+          )}
+          {inTree && (
+            <div className="search-field">
+              <Icon name="search" size={16} />
+              <input type="search" className="search" placeholder="Find a setting" aria-label="Find a setting" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+          )}
+        </div>
+      )}
       {doc.parseError && <p className="notice warn-text">{doc.parseError} Edit it as text.</p>}
       {inTree ? (
         <div className="cfg-scroll">
