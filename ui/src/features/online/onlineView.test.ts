@@ -21,6 +21,8 @@ const entry = (id: string, over: Partial<OnlineEntry["entry"]> = {}, extra: Part
   },
   subscribers: 0,
   subscribed: false,
+  upvotes: 0,
+  upvoted: false,
   mine: false,
   localId: null,
   ...extra,
@@ -42,6 +44,11 @@ describe("filterOnline", () => {
   it("sorts by followers", () => {
     const all = [entry("x", {}, { subscribers: 1 }), entry("y", {}, { subscribers: 5 })];
     expect(filterOnline(all, "", "subscribers").map((e) => e.entry.registryId)).toEqual(["y", "x"]);
+  });
+
+  it("sorts by upvotes, then followers", () => {
+    const all = [entry("x", {}, { upvotes: 2 }), entry("y", {}, { upvotes: 7 }), entry("z", {}, { upvotes: 2, subscribers: 3 })];
+    expect(filterOnline(all, "", "upvotes").map((e) => e.entry.registryId)).toEqual(["y", "z", "x"]);
   });
 
   it("filters by game version family and follower count", () => {

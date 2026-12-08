@@ -1,7 +1,7 @@
 import type { OnlineEntry } from "../../bindings";
 import { compareVersions } from "../../lib/version";
 
-export type OnlineSort = "newest" | "subscribers" | "mods" | "name";
+export type OnlineSort = "newest" | "upvotes" | "subscribers" | "mods" | "name";
 
 export interface OnlineFilters {
   /** A game version family such as "1.21" (matches 1.21, 1.21.5, 1.21.0-rc.2), or "" for any. */
@@ -45,6 +45,8 @@ export function filterOnline(all: OnlineEntry[], search: string, sort: OnlineSor
     switch (sort) {
       case "subscribers":
         return b.subscribers - a.subscribers || name(a).localeCompare(name(b));
+      case "upvotes":
+        return b.upvotes - a.upvotes || b.subscribers - a.subscribers || name(a).localeCompare(name(b));
       case "mods":
         return b.entry.mods.length - a.entry.mods.length;
       case "name":

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { OnlineEntry } from "../../bindings";
-import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists, useSaveOnlineCopy } from "../../api";
+import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists, useSaveOnlineCopy, useSetUpvote } from "../../api";
 import { formatAgo } from "../../lib/format";
 import { ModCards } from "../modlists/ModCards";
-import { ModlistCard } from "../modlists/ModlistCard";
+import { ModlistCard, UPVOTE_TIP } from "../modlists/ModlistCard";
 import { filterOnline, onlineGameVersions, type OnlineSort } from "./onlineView";
 import { iconThemeClass, ModlistIcon } from "../modlists/ModlistIcon";
 import { ModlistSection } from "../modlists/ModlistSection";
@@ -32,6 +32,8 @@ export function useOnlineModlistSections({
   const listing = useOnlineModlists(!offline && !communityCollapsed);
   const hide = useHideOnline();
   const copy = useSaveOnlineCopy();
+  const upvote = useSetUpvote();
+  const toggleUpvote = ({ entry, upvoted }: OnlineEntry) => upvote.mutate({ registryId: entry.registryId, upvote: !upvoted });
   const move = useMoveCloudIdentity();
   const openMenu = useContextMenu();
   const [sort, setSort] = useState<OnlineSort>("newest");
@@ -48,7 +50,7 @@ export function useOnlineModlistSections({
   const filtering = !!search.trim() || !!gameVersion || minFollowers > 0;
   const current = all.find((e) => e.entry.registryId === selected) ?? null;
   const hiddenCount = (listing.data?.hiddenModlists ?? 0) + (listing.data?.hiddenAuthors ?? 0);
-  useErrorToast(hide.error ?? copy.error ?? move.error);
+  useErrorToast(hide.error ?? copy.error ?? move.error ?? upvote.error);
   const staleReason = listing.data?.error ?? null;
   useEffect(() => {
     if (staleReason) toast.warning(staleReason, { id: "online-modlists-stale", title: "Couldn't refresh online modlists" });
@@ -116,6 +118,7 @@ export function useOnlineModlistSections({
         date={entry.updatedMs ? formatAgo(entry.updatedMs) : undefined}
         followers={subscribers}
         following={subscribed}
+        upvote={{ count: list.upvotes, upvoted: list.upvoted, onToggle: () => toggleUpvote(list) }}
         selected={selected === entry.registryId}
         onSelect={() => onSelect(entry.registryId)}
         onLoad={busy ? undefined : () => startLoad(list)}
@@ -133,6 +136,7 @@ export function useOnlineModlistSections({
     <div className="mods-toolbar wrap section-toolbar">
         <select aria-label="Sort online modlists" value={sort} onChange={(e) => setSort(e.target.value as OnlineSort)}>
           <option value="newest">Recently updated</option>
+          <option value="upvotes">Most upvoted</option>
           <option value="subscribers">Most followed</option>
           <option value="mods">Most mods</option>
           <option value="name">Name</option>
@@ -192,6 +196,7 @@ export function useOnlineModlistSections({
       onCopy={(follow) => saveCopy(current, follow)}
       onShowLocal={onShowLocal}
       onHide={() => hideList(current)}
+      onUpvote={() => toggleUpvote(current)}
       onHideAuthor={() => current.entry.uploader && hide.mutate(
         { author: current.entry.uploader },
         { onSuccess: () => onDeselect(current.entry.registryId) },
@@ -209,9 +214,10 @@ interface DetailsProps {
   onShowLocal: (id: string) => void;
   onHide: () => void;
   onHideAuthor: () => void;
+  onUpvote: () => void;
 }
 
-function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHideAuthor }: DetailsProps) {
+function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHideAuthor, onUpvote }: DetailsProps) {
   const e = entry.entry;
   return (
     <>
@@ -231,6 +237,8 @@ function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHid
         {e.updatedMs && (<><dt>Updated</dt><dd>{new Date(e.updatedMs).toLocaleString()}</dd></>)}
         <dt>Following</dt>
         <dd>{entry.subscribers}</dd>
+        <dt>Upvotes</dt>
+        <dd>{entry.upvotes}</dd>
       </dl>
       <div className="details-actions">
         <button type="button" className="primary" disabled={busy} onClick={onLoad}><Icon name="load" />Load…</button>
@@ -244,6 +252,9 @@ function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHid
             <button type="button" disabled={busy} onClick={() => onCopy(false)}><Icon name="copy" />Save a copy</button>
           </>
         )}
+        <button type="button" className={entry.upvoted ? "upvoted" : undefined} title={UPVOTE_TIP} aria-pressed={entry.upvoted} onClick={onUpvote}>
+          <Icon name="upvote" />{entry.upvoted ? "Upvoted" : "Upvote"}
+        </button>
         <button type="button" disabled={busy} onClick={onHide}><Icon name="hide" />Hide</button>
         {e.uploader && <button type="button" disabled={busy} onClick={onHideAuthor}><Icon name="hide" />Hide all from {e.uploader}</button>}
       </div>
