@@ -5,7 +5,7 @@ import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists,
 import { formatAgo } from "../../lib/format";
 import { ModCards } from "../modlists/ModCards";
 import { ModlistCard } from "../modlists/ModlistCard";
-import { filterOnline, type OnlineSort } from "./onlineView";
+import { filterOnline, onlineGameVersions, type OnlineSort } from "./onlineView";
 import { iconThemeClass, ModlistIcon } from "../modlists/ModlistIcon";
 import { ModlistSection } from "../modlists/ModlistSection";
 import { useContextMenu } from "../../components/ContextMenu";
@@ -35,10 +35,17 @@ export function useOnlineModlistSections({
   const move = useMoveCloudIdentity();
   const openMenu = useContextMenu();
   const [sort, setSort] = useState<OnlineSort>("newest");
+  const [gameVersion, setGameVersion] = useState("");
+  const [minFollowers, setMinFollowers] = useState(0);
 
   // Your own published modlists are under Saved modlists, so they aren't listed here.
   const all = useMemo(() => (listing.data?.entries ?? []).filter((e) => !e.mine), [listing.data]);
-  const visible = useMemo(() => filterOnline(all, search, sort), [all, search, sort]);
+  const gameVersions = useMemo(() => onlineGameVersions(all), [all]);
+  const visible = useMemo(
+    () => filterOnline(all, search, sort, { gameVersion, minFollowers }),
+    [all, search, sort, gameVersion, minFollowers],
+  );
+  const filtering = !!search.trim() || !!gameVersion || minFollowers > 0;
   const current = all.find((e) => e.entry.registryId === selected) ?? null;
   const hiddenCount = (listing.data?.hiddenModlists ?? 0) + (listing.data?.hiddenAuthors ?? 0);
   useErrorToast(hide.error ?? copy.error ?? move.error);
@@ -121,7 +128,7 @@ export function useOnlineModlistSections({
     return { sections: <p className="muted small section-empty">Offline mode is on.</p> };
   }
 
-  const noMatches = search.trim() ? "No matches." : null;
+  const noMatches = filtering ? "No matches." : null;
   const communityToolbar = (
     <div className="mods-toolbar wrap section-toolbar">
         <select aria-label="Sort online modlists" value={sort} onChange={(e) => setSort(e.target.value as OnlineSort)}>
@@ -129,6 +136,15 @@ export function useOnlineModlistSections({
           <option value="subscribers">Most followed</option>
           <option value="mods">Most mods</option>
           <option value="name">Name</option>
+        </select>
+        <select aria-label="Filter by game version" value={gameVersion} onChange={(e) => setGameVersion(e.target.value)}>
+          <option value="">Any game version</option>
+          {gameVersion && !gameVersions.includes(gameVersion) && <option value={gameVersion}>VS {gameVersion}.x</option>}
+          {gameVersions.map((v) => <option key={v} value={v}>VS {v}.x</option>)}
+        </select>
+        <select aria-label="Filter by followers" value={minFollowers} onChange={(e) => setMinFollowers(Number(e.target.value))}>
+          <option value={0}>Any followers</option>
+          {[1, 5, 10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}+ followers</option>)}
         </select>
         <span className="muted small">{listing.isSuccess && `${visible.length} of ${all.length} online`}</span>
         {hiddenCount > 0 && (

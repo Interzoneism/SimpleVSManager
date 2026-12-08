@@ -581,6 +581,7 @@ button.offline-indicator { gap: 4px; padding: 4px; font-size: 12px; color: var(-
 }
 .db-card.selected .db-card-verdict { background: color-mix(in srgb, var(--selection) 92%, var(--surface)); }
 .mods-toolbar .toolbar-end { margin-left: auto; }
+.mods-toolbar .toolbar-group { display: flex; align-items: center; gap: 8px; flex: none; }
 .db-card-title {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; overflow-wrap: anywhere;
   font-size: 15px; line-height: 1.3; font-weight: 650; color: var(--palette-white);
@@ -741,6 +742,7 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 .config-text { flex: 1; min-height: 0; width: 100%; resize: none; font-family: var(--font-mono); font-size: 12px; color: var(--palette-text-primary); padding: 8px; }
 /* Config editor, Fields view: cards of settings with the control next to its label. */
 .cfg-toolbar { gap: 8px; }
+.cfg-toolbar-sub { gap: 8px; }
 .cfg-file { display: flex; align-items: center; gap: 8px; min-width: 0; margin-right: 4px; }
 .cfg-file .ui-icon { color: var(--accent); flex: none; }
 .cfg-file strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -751,7 +753,7 @@ input[type="radio"] { accent-color: var(--palette-accent-primary); margin: 0; }
 .cfg-changes { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--palette-warning); white-space: nowrap; }
 .cfg-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--palette-warning); }
 .cfg-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 4px -12px -12px; padding: 6px 12px 24px; }
-.cfg-content { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.cfg-content { max-width: 780px; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .cfg-card { background: var(--canvas); border: 1px solid var(--border); border-radius: var(--radius); }
 .cfg-rows { display: flex; flex-direction: column; }
 .cfg-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 16px; }

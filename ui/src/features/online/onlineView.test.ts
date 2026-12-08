@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OnlineEntry } from "../../bindings";
-import { filterOnline } from "./onlineView";
+import { filterOnline, gameVersionFamily, onlineGameVersions } from "./onlineView";
 
 const entry = (id: string, over: Partial<OnlineEntry["entry"]> = {}, extra: Partial<OnlineEntry> = {}): OnlineEntry => ({
   entry: {
@@ -42,5 +42,21 @@ describe("filterOnline", () => {
   it("sorts by followers", () => {
     const all = [entry("x", {}, { subscribers: 1 }), entry("y", {}, { subscribers: 5 })];
     expect(filterOnline(all, "", "subscribers").map((e) => e.entry.registryId)).toEqual(["y", "x"]);
+  });
+
+  it("filters by game version family and follower count", () => {
+    const all = [
+      entry("a", { gameVersion: "1.21.5" }, { subscribers: 12 }),
+      entry("b", { gameVersion: "1.21.0-rc.2" }, { subscribers: 2 }),
+      entry("c", { gameVersion: "1.20.11" }, { subscribers: 40 }),
+      entry("d", {}, { subscribers: 100 }),
+    ];
+    const ids = (f: Parameters<typeof filterOnline>[3]) => filterOnline(all, "", "name", f).map((e) => e.entry.registryId);
+    expect(ids({ gameVersion: "1.21" })).toEqual(["a", "b"]);
+    expect(ids({ minFollowers: 10 })).toEqual(["a", "c", "d"]);
+    expect(ids({ gameVersion: "1.21", minFollowers: 10 })).toEqual(["a"]);
+    expect(onlineGameVersions(all)).toEqual(["1.21", "1.20"]);
+    expect(gameVersionFamily("v1.22.0-pre.1")).toBe("1.22");
+    expect(gameVersionFamily(null)).toBeNull();
   });
 });

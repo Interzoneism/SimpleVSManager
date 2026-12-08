@@ -43,7 +43,9 @@
    * (the reverse) on a slightly warmer, lighter fill. Everything is mixed from the palette.
    */
   --edge-light: color-mix(in srgb, #fff 50%, var(--surface));
-  --edge-dark: color-mix(in srgb, #000 25%, var(--surface));
+  /* Dark themes: a darkened edge vanishes against the dark panels, so the "dark" edge is a lighter
+     shade of the panel too, just well below the light edge. The light theme sets its own below. */
+  --edge-dark: color-mix(in srgb, #fff 18%, var(--surface));
   --button-fill: color-mix(in srgb, #000 10%, var(--surface));
   --button-fill-hover: color-mix(in srgb, #fff 6%, var(--surface));
   --field-fill: color-mix(in srgb, var(--logo-brown) 12%, var(--surface));
