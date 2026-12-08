@@ -42,6 +42,13 @@ Against the live rules, 6 of the 11 tests fail:
 
 The current data fits all limits (longest name 91, description 200, uploader 16 characters).
 
+## Modlist upvotes (added 2026-12-08)
+
+`modlistUpvotes/{registry id}/{firebase user}` = server timestamp. Readable by anyone (the app
+counts them like follows). A signed-in account may add or remove only its own upvote, only on a
+published list it doesn't own; the list's owner may clear the whole node when deleting the list.
+Until these rules are deployed, upvoting fails with "permission denied" and every count shows 0.
+
 ## What the rules can't fix
 
 - **Squatting a player's slots.** `owners/{player uid}` is first come. Anyone who knows a

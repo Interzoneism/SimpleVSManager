@@ -643,13 +643,18 @@ impl<'a> CloudStore<'a> {
         let mut patch = Map::new();
         patch.insert(format!("/users/{key}/{slot}"), Value::Null);
         if let Some(id) = slots.get(slot).and_then(|n| s(n, "registryId")) {
-            for p in ["registry", "registryOwners", "registrySummaries", "modlistSubscriptions", "modlistSubscriptionNotices", "modlistUpvotes"] {
+            for p in ["registry", "registryOwners", "registrySummaries", "modlistSubscriptions", "modlistSubscriptionNotices"] {
                 patch.insert(format!("/{p}/{id}"), Value::Null);
             }
         }
+        let registry_id = slots.get(slot).and_then(|n| s(n, "registryId"));
         let r = self.send(reqwest::Method::PATCH, &[], None, Some(Value::Object(patch).to_string()), None).await?;
         if r.status != reqwest::StatusCode::NOT_FOUND {
             Self::ok(&r, "Deleting the online modlist")?;
+        }
+        // Separate and best effort, so deleting still works where the upvote rules aren't deployed.
+        if let Some(id) = registry_id {
+            let _ = self.send(reqwest::Method::DELETE, &["modlistUpvotes", &id], None, None, None).await;
         }
         Ok(())
     }
