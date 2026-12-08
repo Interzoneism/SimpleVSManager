@@ -86,6 +86,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             cloud_commands::save_online_copy,
             cloud_commands::sync_subscription,
             cloud_commands::unsubscribe,
+            cloud_commands::set_modlist_upvote,
             cloud_commands::my_cloud_slots,
             cloud_commands::acknowledge_subscriber_notices,
             cloud_commands::publish_saved_modlist,
