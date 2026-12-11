@@ -4,7 +4,9 @@ import type { OnlineEntry } from "../../bindings";
 import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists, useSaveOnlineCopy, useSetUpvote } from "../../api";
 import { formatAgo } from "../../lib/format";
 import { ModCards } from "../modlists/ModCards";
-import { ModlistCard, UPVOTE_TIP } from "../modlists/ModlistCard";
+import { ModlistCard } from "../modlists/ModlistCard";
+
+const UPVOTE_TIP = "Upvote modlists that someone has put effort into, so they show up above the rest. Upvotes are anonymous, and you don't need to have tried the modlist.";
 import { filterOnline, onlineGameVersions, type OnlineSort } from "./onlineView";
 import { iconThemeClass, ModlistIcon } from "../modlists/ModlistIcon";
 import { ModlistSection } from "../modlists/ModlistSection";
@@ -118,7 +120,7 @@ export function useOnlineModlistSections({
         date={entry.updatedMs ? formatAgo(entry.updatedMs) : undefined}
         followers={subscribers}
         following={subscribed}
-        upvote={{ count: list.upvotes, upvoted: list.upvoted, onToggle: () => toggleUpvote(list) }}
+        upvotes={list.upvotes}
         selected={selected === entry.registryId}
         onSelect={() => onSelect(entry.registryId)}
         onLoad={busy ? undefined : () => startLoad(list)}
@@ -252,8 +254,8 @@ function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHid
             <button type="button" disabled={busy} onClick={() => onCopy(false)}><Icon name="copy" />Save a copy</button>
           </>
         )}
-        <button type="button" className={entry.upvoted ? "upvoted" : undefined} title={UPVOTE_TIP} aria-pressed={entry.upvoted} onClick={onUpvote}>
-          <Icon name="upvote" />{entry.upvoted ? "Upvoted" : "Upvote"}
+        <button type="button" className={entry.upvoted ? "upvoted" : undefined} title={entry.upvoted ? `You upvoted this modlist. Click to take it back.\n\n${UPVOTE_TIP}` : UPVOTE_TIP} aria-pressed={entry.upvoted} onClick={onUpvote}>
+          <Icon name="upvote" />Upvote
         </button>
         <button type="button" disabled={busy} onClick={onHide}><Icon name="hide" />Hide</button>
         {e.uploader && <button type="button" disabled={busy} onClick={onHideAuthor}><Icon name="hide" />Hide all from {e.uploader}</button>}
