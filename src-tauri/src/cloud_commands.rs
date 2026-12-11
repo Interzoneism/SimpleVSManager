@@ -110,6 +110,9 @@ pub struct OnlineEntry {
     pub entry: RegistryEntry,
     pub subscribers: u32,
     pub subscribed: bool,
+    pub upvotes: u32,
+    /// This user upvoted it.
+    pub upvoted: bool,
     /// Published by this player.
     pub mine: bool,
     /// Id of the local copy, if there is one.
@@ -146,6 +149,7 @@ pub async fn online_modlists(state: State<'_, AppState>) -> AppResult<OnlineList
         Err(e) => (cloud.cached_registry(), Some(e.to_string())),
     };
     let subs = cloud.subscriptions().await.unwrap_or_default();
+    let ups = cloud.upvotes().await.unwrap_or_default();
     let owned: HashSet<String> = match player(&state) {
         Ok(p) => cloud.my_slots(&p).await.unwrap_or_default().into_iter().filter_map(|s| s.registry_id).collect(),
         Err(_) => HashSet::new(),
@@ -159,6 +163,8 @@ pub async fn online_modlists(state: State<'_, AppState>) -> AppResult<OnlineList
         .map(|e| OnlineEntry {
             subscribers: subs.counts.get(&e.registry_id).copied().unwrap_or(0),
             subscribed: subs.mine.contains(&e.registry_id),
+            upvotes: ups.counts.get(&e.registry_id).copied().unwrap_or(0),
+            upvoted: ups.mine.contains(&e.registry_id),
             mine: owned.contains(&e.registry_id),
             local_id: copies.iter().find(|(r, _)| r == &e.registry_id).map(|(_, id)| id.clone()),
             entry: e,
@@ -170,6 +176,16 @@ pub async fn online_modlists(state: State<'_, AppState>) -> AppResult<OnlineList
         hidden_authors: settings.hidden_online_authors.len() as u32,
         error,
     })
+}
+
+/// Upvotes a community modlist (`upvote`) or takes the upvote back. Anonymous: only the
+/// installation's Firebase account is stored, as with follows.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_modlist_upvote(state: State<'_, AppState>, registry_id: String, upvote: bool) -> AppResult<()> {
+    let auth = state.cloud_auth()?;
+    let cloud = CloudStore::new(&auth, state.cloud_config.clone(), &cache_dir(&state)).map_err(err)?;
+    cloud.set_upvote(&registry_id, upvote).await.map_err(err)
 }
 
 #[derive(Debug, Deserialize, specta::Type)]

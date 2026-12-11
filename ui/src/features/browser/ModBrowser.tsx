@@ -12,6 +12,8 @@ import {
   useUpdatePreferences,
 } from "../../api";
 import { formatAgo, formatCount } from "../../lib/format";
+import { modInitials } from "../../lib/initials";
+import { ModIcon } from "../../components/ModIcon";
 import { ModDetailsWindow } from "./ModDetailsWindow";
 import { copyText, useContextMenu } from "../../components/ContextMenu";
 import { Icon } from "../../components/Icon";
@@ -289,16 +291,17 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             Hide installed
           </label>
           {page && <span className="muted small browse-list-info">{formatCount(page.total)} mods · list from {formatAgo(page.fetchedMs)}</span>}
-          <BuilderToggle />
-          <button
-            type="button"
-            className="toolbar-end"
-            disabled={refresh.isPending || offline}
-            title={offline ? "Offline mode is on" : undefined}
-            onClick={() => refresh.mutate()}
-          >
-            <Icon name="refresh" />{refresh.isPending ? "Refreshing…" : "Refresh"}
-          </button>
+          <span className="toolbar-end toolbar-group">
+            <BuilderToggle />
+            <button
+              type="button"
+              disabled={refresh.isPending || offline}
+              title={offline ? "Offline mode is on" : undefined}
+              onClick={() => refresh.mutate()}
+            >
+              <Icon name="refresh" />{refresh.isPending ? "Refreshing…" : "Refresh"}
+            </button>
+          </span>
         </div>
         {suggested && page?.suggestBasis && <SuggestBasisLine basis={page.suggestBasis} />}
         {results.error && (
@@ -361,18 +364,9 @@ function SuggestBasisLine({ basis }: { basis: SuggestBasis }) {
   );
 }
 
-/** Remote logo with a letter placeholder when it's missing or fails to load (offline). */
+/** Remote logo with the mod's initials when it's missing or fails to load (offline). */
 export function Logo({ url, name, className }: { url: string | null; name: string; className: string }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [url]);
-  if (!url || failed) {
-    return (
-      <span className={`${className} placeholder`} aria-hidden>
-        {name.slice(0, 1).toUpperCase()}
-      </span>
-    );
-  }
-  return <img className={className} src={url} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />;
+  return <ModIcon url={url} name={name} className={className} />;
 }
 
 /** Mod DB style card: the mod's picture on top, name, summary and counts below. */
@@ -456,7 +450,7 @@ function CardVerdict({ reports }: { reports: CardReports }) {
 
 /**
  * The card picture, fit to the card's width and hung from the top as on the Mod DB. Falls back
- * to the mod's initial.
+ * to the mod's initials.
  */
 function Thumbnail({ url, name }: { url: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
@@ -464,7 +458,7 @@ function Thumbnail({ url, name }: { url: string | null; name: string }) {
   if (!url || failed) {
     return (
       <span className="db-card-thumb placeholder" aria-hidden>
-        <span>{name.slice(0, 1).toUpperCase()}</span>
+        <span>{modInitials(name)}</span>
       </span>
     );
   }

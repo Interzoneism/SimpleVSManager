@@ -390,13 +390,18 @@ impl<'a> CloudStore<'a> {
     // --- Subscriptions -------------------------------------------------------------------------
 
     pub async fn subscriptions(&self) -> CloudResult<SubscriptionSnapshot> {
-        let r = self.get_public(&["modlistSubscriptions"], None).await?;
+        self.user_set("modlistSubscriptions", "Reading subscriptions").await
+    }
+
+    /// `{registry id: {firebase user: timestamp}}` as counts plus the lists this user is in.
+    async fn user_set(&self, path: &str, what: &str) -> CloudResult<SubscriptionSnapshot> {
+        let r = self.get_public(&[path], None).await?;
         let mut snap = SubscriptionSnapshot::default();
         if matches!(r.status.as_u16(), 401 | 403 | 404) {
             // Rules not deployed yet, or nothing there.
             return Ok(snap);
         }
-        Self::ok(&r, "Reading subscriptions")?;
+        Self::ok(&r, what)?;
         if let Some(map) = Self::json(&r)?.as_object() {
             for (id, subs) in map {
                 let Some(subs) = subs.as_object() else { continue };
@@ -408,6 +413,29 @@ impl<'a> CloudStore<'a> {
             }
         }
         Ok(snap)
+    }
+
+    // --- Upvotes -------------------------------------------------------------------------------
+
+    /// Upvotes per public modlist (`modlistUpvotes/{registry id}/{firebase user}`), and which ones
+    /// this user upvoted. Readable without signing in.
+    pub async fn upvotes(&self) -> CloudResult<SubscriptionSnapshot> {
+        self.user_set("modlistUpvotes", "Reading upvotes").await
+    }
+
+    /// Adds (`on`) or takes back this user's upvote. One per user, so repeating it changes nothing.
+    pub async fn set_upvote(&self, registry_id: &str, on: bool) -> CloudResult<()> {
+        let user = self.auth.session(false).await?.user_id;
+        let path = ["modlistUpvotes", registry_id, user.as_str()];
+        let r = if on {
+            self.send(reqwest::Method::PUT, &path, None, Some(json!({ ".sv": "timestamp" }).to_string()), None).await?
+        } else {
+            self.send(reqwest::Method::DELETE, &path, None, None, None).await?
+        };
+        if r.status != reqwest::StatusCode::NOT_FOUND || on {
+            Self::ok(&r, if on { "Upvoting" } else { "Taking back the upvote" })?;
+        }
+        Ok(())
     }
 
     /// Returns false when already subscribed.
@@ -619,9 +647,14 @@ impl<'a> CloudStore<'a> {
                 patch.insert(format!("/{p}/{id}"), Value::Null);
             }
         }
+        let registry_id = slots.get(slot).and_then(|n| s(n, "registryId"));
         let r = self.send(reqwest::Method::PATCH, &[], None, Some(Value::Object(patch).to_string()), None).await?;
         if r.status != reqwest::StatusCode::NOT_FOUND {
             Self::ok(&r, "Deleting the online modlist")?;
+        }
+        // Separate and best effort, so deleting still works where the upvote rules aren't deployed.
+        if let Some(id) = registry_id {
+            let _ = self.send(reqwest::Method::DELETE, &["modlistUpvotes", &id], None, None, None).await;
         }
         Ok(())
     }
@@ -854,6 +887,26 @@ mod tests {
         assert_eq!(snap.counts["r1"], 2);
         assert_eq!(snap.counts["r2"], 1);
         assert!(snap.mine.contains("r1") && !snap.mine.contains("r2"));
+    }
+
+    #[test]
+    fn upvotes_are_counted_and_toggled() {
+        let (mut server, t, auth) = setup();
+        let store = CloudStore::new(&auth, CloudConfig::for_tests(&server.url()), t.path()).unwrap();
+        server
+            .mock("GET", "/db/modlistUpvotes.json")
+            .match_query(Matcher::Missing)
+            .with_body(r#"{"r1":{"fb1":1,"x":2},"r2":{"y":3}}"#)
+            .create();
+        let snap = rt().block_on(store.upvotes()).unwrap();
+        assert_eq!(snap.counts["r1"], 2);
+        assert!(snap.mine.contains("r1") && !snap.mine.contains("r2"));
+        let put = server.mock("PUT", "/db/modlistUpvotes/r2/fb1.json").match_query(Matcher::Any).with_body("1").create();
+        rt().block_on(store.set_upvote("r2", true)).unwrap();
+        put.assert();
+        let del = server.mock("DELETE", "/db/modlistUpvotes/r1/fb1.json").match_query(Matcher::Any).with_body("null").create();
+        rt().block_on(store.set_upvote("r1", false)).unwrap();
+        del.assert();
     }
 
     #[test]

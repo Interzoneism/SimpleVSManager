@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Mous
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { InstalledMod, Os } from "../../bindings";
 import { iconUrl } from "../../lib/iconUrl";
+import { ModIcon } from "../../components/ModIcon";
 import { canToggleMod, latestShown, modStatus, modTags, statusLabel, type DbIndex, type SortDirection, type SortKey } from "./modView";
 import { shortSideLabel, formatDateTime } from "../../lib/format";
 import { COLUMN_DEFS, type ColumnId } from "./columns";
@@ -202,11 +203,7 @@ export function ModTable(props: Props) {
         return (
           <div key={id} className="cell col-name" role="gridcell">
             <button type="button" className="mod-name-button" aria-haspopup="menu">
-              {mod.iconKey ? (
-                <img className="mod-icon" src={iconUrl(props.os, mod.iconKey)} alt="" loading="lazy" />
-              ) : (
-                <span className="mod-icon" aria-hidden="true" />
-              )}
+              <ModIcon url={mod.iconKey ? iconUrl(props.os, mod.iconKey) : null} name={mod.name} className="mod-icon" />
               <span className="mod-name">
                 <span className="mod-title" title={mod.name}>{mod.name}</span>
                 <span className="mod-id" title={mod.modId}>{mod.modId}</span>

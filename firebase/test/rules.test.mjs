@@ -129,6 +129,20 @@ test("deleting a slot removes the list, its owner record and its subscriptions",
   await assertSucceeds(db("alice").ref().update(del2));
 });
 
+test("upvotes: one per account, not your own list, owner can clear them", async () => {
+  await alicePublishes();
+  await assertSucceeds(db("bob").ref("modlistUpvotes/rid1/bob").set(TS));
+  await assertSucceeds(env.unauthenticatedContext().database().ref("modlistUpvotes").once("value"));
+  await assertFails(db("bob").ref("modlistUpvotes/rid1/carol").set(TS), "only your own upvote");
+  await assertFails(db("alice").ref("modlistUpvotes/rid1/alice").set(TS), "not your own list");
+  await assertFails(db("bob").ref("modlistUpvotes/nope/bob").set(TS), "only published lists");
+  await assertFails(db("bob").ref("modlistUpvotes/rid1/bob").set("yes"));
+  await assertFails(db("bob").ref("modlistUpvotes/rid1").remove());
+  await assertSucceeds(db("bob").ref("modlistUpvotes/rid1/bob").remove());
+  await assertSucceeds(db("carol").ref("modlistUpvotes/rid1/carol").set(TS));
+  await assertSucceeds(db("alice").ref("modlistUpvotes/rid1").remove());
+});
+
 test("compatibility votes", async () => {
   const ok = { option: "notWorking", vintageStoryVersion: "1.21.5", updatedUtc: "2026-11-26T10:00:00Z", comment: "Crashes on load" };
   await assertSucceeds(db("alice").ref("compatVotes/Y2Fycnlvbg/MS44LjA/users/alice").set(ok));

@@ -592,6 +592,18 @@ async unsubscribe(id: string) : Promise<Result<ModlistSummary, AppError>> {
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Upvotes a community modlist (`upvote`) or takes the upvote back. Anonymous: only the
+ * installation's Firebase account is stored, as with follows.
+ */
+async setModlistUpvote(registryId: string, upvote: boolean) : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("set_modlist_upvote", { registryId, upvote }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async myCloudSlots() : Promise<Result<CloudSlots, AppError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("my_cloud_slots") };
@@ -1750,7 +1762,11 @@ export type NewProfileFolders =
  * Every folder and setting of another profile.
  */
 { kind: "copy"; profile: string }
-export type OnlineEntry = { entry: RegistryEntry; subscribers: number; subscribed: boolean; 
+export type OnlineEntry = { entry: RegistryEntry; subscribers: number; subscribed: boolean; upvotes: number; 
+/**
+ * This user upvoted it.
+ */
+upvoted: boolean; 
 /**
  * Published by this player.
  */

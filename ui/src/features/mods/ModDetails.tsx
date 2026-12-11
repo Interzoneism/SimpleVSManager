@@ -3,6 +3,7 @@ import type { InstalledMod, ModDbSummary, Os } from "../../bindings";
 import { useModDbDetails, useOpenModWebsite, useOpenUrl, useRevealMod, useUpdatePreferences } from "../../api";
 import { formatCount, formatDate } from "../../lib/format";
 import { iconUrl } from "../../lib/iconUrl";
+import { ModIcon } from "../../components/ModIcon";
 import { canToggleMod, modStatus, statusLabel, type DbIndex } from "./modView";
 import { Changelog, summarizeVersions } from "./UpdateDialog";
 import { Reports } from "./Reports";
@@ -78,11 +79,7 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
     <aside className="details mod-details">
       <CloseDetails onClose={onClose} />
       <header className="mod-details-head">
-        {mod.iconKey ? (
-          <img className="details-icon" src={iconUrl(os, mod.iconKey)} alt="" />
-        ) : (
-          <span className="details-icon placeholder" aria-hidden>{mod.name.slice(0, 1).toUpperCase()}</span>
-        )}
+        <ModIcon url={mod.iconKey ? iconUrl(os, mod.iconKey) : null} name={mod.name} className="details-icon" lazy={false} />
         <div className="mod-details-title">
           <h2>{mod.name}</h2>
           <p className="muted small">
