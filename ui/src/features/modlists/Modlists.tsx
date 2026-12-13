@@ -21,7 +21,7 @@ import { GroupDialog } from "./GroupDialog";
 import { ModCards } from "./ModCards";
 import { ModlistCard } from "./ModlistCard";
 import { kindIcons, modlistCardParts, modlistRowParts } from "./modlistCardParts";
-import { ModlistTable, ModlistViewToggle } from "./ModlistTable";
+import { ModlistTable, ModlistViewToggle } from "./ModlistsTable";
 import { RowSizePicker, useRowSize } from "./ModlistModsTable";
 import { ModlistSection } from "./ModlistSection";
 import { useOnlineModlistSections } from "../online/useOnlineModlistSections";

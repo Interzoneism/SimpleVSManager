@@ -2,7 +2,7 @@ import type { CloudSlotView, ModlistKind, ModlistSummary } from "../../bindings"
 import type { IconName } from "../../components/Icon";
 import { formatAgo } from "../../lib/format";
 import { kindLabel } from "./modlistView";
-import type { ModlistListItem } from "./ModlistTable";
+import type { ModlistListItem } from "./ModlistsTable";
 
 export const kindIcons: Record<ModlistKind, IconName> = { group: "layers", modlist: "lists", backup: "history" };
 

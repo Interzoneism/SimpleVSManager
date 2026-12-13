@@ -5,7 +5,7 @@ import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists,
 import { formatAgo } from "../../lib/format";
 import { ModCards } from "../modlists/ModCards";
 import { ModlistCard } from "../modlists/ModlistCard";
-import { ModlistTable, type ModlistListItem } from "../modlists/ModlistTable";
+import { ModlistTable, type ModlistListItem } from "../modlists/ModlistsTable";
 import type { RowSize } from "../mods/ModTable";
 
 const UPVOTE_TIP = "Upvote modlists that someone has put effort into, so they show up above the rest. Upvotes are anonymous, and you don't need to have tried the modlist.";
