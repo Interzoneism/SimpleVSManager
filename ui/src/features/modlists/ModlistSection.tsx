@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Icon } from "../../components/Icon";
 
-/** A titled group of modlist cards. With `onToggle` the title collapses it; nothing inside
- * (toolbar, cards) is rendered while collapsed. */
-export function ModlistSection({ title, count, empty, collapsed = false, onToggle, toolbar, children }: {
+/** A titled group of modlist cards (or, with `list`, a table passed as `children`). With
+ * `onToggle` the title collapses it; nothing inside (toolbar, cards) is rendered while collapsed. */
+export function ModlistSection({ title, count, empty, collapsed = false, onToggle, toolbar, list = false, children }: {
   title: string;
   /** Shown after the title; leave out when it isn't known (not loaded). */
   count?: number;
@@ -12,6 +12,8 @@ export function ModlistSection({ title, count, empty, collapsed = false, onToggl
   onToggle?: () => void;
   /** Controls shown under the title while expanded. */
   toolbar?: ReactNode;
+  /** `children` is a list-view table, shown as is. */
+  list?: boolean;
   children: ReactNode;
 }) {
   const heading = <>{title}{count != null && <> <span className="muted small">({count})</span></>}</>;
@@ -27,6 +29,7 @@ export function ModlistSection({ title, count, empty, collapsed = false, onToggl
       {!collapsed && toolbar}
       {!collapsed && (empty
         ? <p className="muted small section-empty">{empty}</p>
+        : list ? children
         : <ul className="card-grid modlist-card-grid" aria-label={title}>{children}</ul>)}
     </section>
   );

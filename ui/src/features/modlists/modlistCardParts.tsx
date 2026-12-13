@@ -2,6 +2,7 @@ import type { CloudSlotView, ModlistKind, ModlistSummary } from "../../bindings"
 import type { IconName } from "../../components/Icon";
 import { formatAgo } from "../../lib/format";
 import { kindLabel } from "./modlistView";
+import type { ModlistListItem } from "./ModlistsTable";
 
 export const kindIcons: Record<ModlistKind, IconName> = { group: "layers", modlist: "lists", backup: "history" };
 
@@ -39,5 +40,28 @@ export function modlistCardParts(m: ModlistSummary, slot?: CloudSlotView | null)
       {m.subscription?.updateAvailable && <span className="badge update-badge">Update available</span>}
       {m.published?.changed && <span className="badge published-badge" title="Not published yet">Changes to publish</span>}
     </>,
+  };
+}
+
+/** What a saved modlist's list-view row shows (everything but selection and handlers). */
+export function modlistRowParts(m: ModlistSummary, slot?: CloudSlotView | null): Omit<ModlistListItem, "selected" | "onSelect" | "onContextMenu"> {
+  const card = modlistCardParts(m, slot);
+  return {
+    key: m.id,
+    name: m.name,
+    icon: m.icon,
+    iconColor: m.iconColor,
+    kindIcon: kindIcons[m.kind],
+    author: m.uploader,
+    authorFallback: m.group ? `Group of ${m.group.members.length} lists` : m.kind === "backup" ? "Backup" : undefined,
+    mods: m.error ? null : m.mods.length,
+    gameVersion: m.gameVersion,
+    followers: slot?.subscribers ?? null,
+    upvotes: null,
+    updatedMs: m.modifiedMs,
+    detail: m.error ? "Can't be read" : card.facts.join(" · ") || undefined,
+    badges: card.badges || undefined,
+    following: card.following,
+    published: card.published,
   };
 }
