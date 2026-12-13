@@ -225,3 +225,30 @@ test("the Delete key deletes the selected modlists after confirming, but not whi
   await vi.waitFor(() => expect(commands.deleteModlists).toHaveBeenCalledWith(["Modlists/Winter.json"]));
   expect(ask).toHaveBeenCalledTimes(1);
 });
+
+test("list view shows modlists as sortable tables and remembers the choice", async () => {
+  localStorage.clear();
+  const first = renderModlists();
+  await screen.findByRole("list", { name: "Saved modlists" });
+  fireEvent.click(screen.getByRole("button", { name: "List view" }));
+  const saved = within(screen.getByRole("grid", { name: "Saved modlists" }));
+  const names = () => saved.getAllByRole("row").slice(1).map((r) => r.querySelector(".mod-title")?.textContent);
+  expect(names()).toEqual(["Zed published", "Cozy group", "Winter save"]);
+  fireEvent.click(saved.getByRole("button", { name: "Name" }));
+  expect(names()).toEqual(["Cozy group", "Winter save", "Zed published"]);
+  fireEvent.click(saved.getByRole("button", { name: "Name" }));
+  expect(names()).toEqual(["Zed published", "Winter save", "Cozy group"]);
+
+  // Rows select like cards and open the details panel.
+  fireEvent.click(saved.getAllByRole("row")[2]);
+  expect(within(screen.getByRole("complementary", { name: "Modlist details" })).getByRole("heading", { name: /Winter save/ })).toBeVisible();
+
+  const community = within(await screen.findByRole("grid", { name: "From the community" }));
+  expect(community.getByRole("button", { name: "Upvotes" })).toBeInTheDocument();
+  expect(saved.queryByRole("button", { name: "Upvotes" })).toBeNull();
+
+  first.unmount();
+  renderModlists();
+  expect(await screen.findByRole("grid", { name: "Saved modlists" })).toBeInTheDocument();
+  localStorage.clear();
+});

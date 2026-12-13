@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import type { LoadMode, ModlistKind, ModlistSource, ModlistSummary, Os } from "../../bindings";
 import {
@@ -20,7 +20,9 @@ import { quickSwitchNotice, showQuickSwitchToast, useQuickSwitch, useShowServerC
 import { GroupDialog } from "./GroupDialog";
 import { ModCards } from "./ModCards";
 import { ModlistCard } from "./ModlistCard";
-import { kindIcons, modlistCardParts } from "./modlistCardParts";
+import { kindIcons, modlistCardParts, modlistRowParts } from "./modlistCardParts";
+import { ModlistTable, ModlistViewToggle } from "./ModlistTable";
+import { RowSizePicker, useRowSize } from "./ModlistModsTable";
 import { ModlistSection } from "./ModlistSection";
 import { useOnlineModlistSections } from "../online/useOnlineModlistSections";
 import { canBePublished, usePublishing, type Publishing } from "../online/usePublishing";
@@ -70,7 +72,10 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
   const [savedCollapsed, setSavedCollapsed] = useLayoutPreference<boolean>("modlists-saved-collapsed", false);
   const [communityCollapsed, setCommunityCollapsed] = useLayoutPreference<boolean>("modlists-community-collapsed", false);
   const [revealId, setRevealId] = useState<string | null>(null);
-  const revealCard = useRef<HTMLButtonElement>(null);
+  const revealCard = useRef<HTMLElement>(null);
+  const [view, setView] = useLayoutPreference<string>("modlists-view", "cards");
+  const listView = view === "list";
+  const [rowSize, setRowSize] = useRowSize("modlists-row-size");
   const { enabled: quickSwitchEnabled, preference: rememberedSwitch, remember: rememberSwitch } = useQuickSwitch();
 
   useEffect(() => {
@@ -88,7 +93,7 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
       revealCard.current.focus({ preventScroll: true });
       setRevealId(null);
     }
-  }, [all, revealId, search, backupsCollapsed]);
+  }, [all, revealId, search, backupsCollapsed, listView]);
 
   const chosen = all.filter((m) => selected.includes(m.id));
   const error = del.error ?? importFile.error ?? exportList.error ?? resolve.error ?? openFolder.error ?? sync.error ?? unsubscribe.error ?? updateMods.error;
@@ -150,6 +155,8 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
     onLoad: (id, title) => setDialog({ kind: "load", source: { id: null, file: null, online: id }, listKind: null, title }),
     communityCollapsed,
     onToggleCommunity: () => setCommunityCollapsed(!communityCollapsed),
+    listView,
+    rowSize,
   });
 
   const remove = async (targets: ModlistSummary[]) => {
@@ -219,7 +226,7 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
     return [canBePublished(entry) && { label: "Publish", disabled: off, run: () => publishing.publish(entry) }];
   };
 
-  const onCardMenu = (event: MouseEvent<HTMLButtonElement>, entry: ModlistSummary) => {
+  const onCardMenu = (event: MouseEvent<HTMLElement>, entry: ModlistSummary) => {
     const alreadySelected = selected.includes(entry.id);
     const targets = alreadySelected ? chosen : [entry];
     if (!alreadySelected) selectLocal([entry.id]);
@@ -256,13 +263,21 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
     <ModlistCard
       key={m.id}
       {...modlistCardParts(m, publishing.slotFor(m.published?.registryId))}
-      buttonRef={m.id === revealId ? revealCard : undefined}
+      buttonRef={m.id === revealId ? (revealCard as Ref<HTMLButtonElement>) : undefined}
       selected={selected.includes(m.id)}
       onSelect={(event) => select(m.id, event.ctrlKey || event.metaKey)}
       onContextMenu={(event) => onCardMenu(event, m)}
       onLoad={m.error ? undefined : () => startLoad(m)}
     />
   );
+  const rowsOf = (list: ModlistSummary[]) => list.map((m) => ({
+    ...modlistRowParts(m, publishing.slotFor(m.published?.registryId)),
+    rowRef: m.id === revealId ? (revealCard as Ref<HTMLDivElement>) : undefined,
+    selected: selected.includes(m.id),
+    onSelect: (event: MouseEvent<HTMLElement>) => select(m.id, event.ctrlKey || event.metaKey),
+    onContextMenu: (event: MouseEvent<HTMLElement>) => onCardMenu(event, m),
+    onLoad: m.error ? undefined : () => startLoad(m),
+  }));
 
   return (
     <SplitWorkspace name="modlists" widePane>
@@ -285,6 +300,9 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <div className="header-spacer" />
+          {listView && <RowSizePicker value={rowSize} onChange={setRowSize} />}
+          <ModlistViewToggle value={listView ? "list" : "cards"} onChange={setView} />
         </div>
         {lists.isPending && <p className="empty-state">Loading modlists…</p>}
         {lists.isError && <p className="empty-state error-text">{lists.error.message}</p>}
@@ -296,8 +314,11 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
               collapsed={savedCollapsed}
               onToggle={() => setSavedCollapsed(!savedCollapsed)}
               empty={saved.length ? undefined : search.trim() ? "No matches." : "No saved modlists yet."}
+              list={listView}
             >
-              {saved.map(card)}
+              {listView
+                ? <ModlistTable items={rowsOf(saved)} label="Saved modlists" layoutKey="modlists-saved-columns" sortKey="modlists-saved-sort" rowSize={rowSize} />
+                : saved.map(card)}
             </ModlistSection>
           )}
           {!lists.isPending && (
@@ -307,8 +328,11 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
               collapsed={backupsCollapsed && !search.trim()}
               onToggle={search.trim() ? undefined : () => setBackupsCollapsed(!backupsCollapsed)}
               empty={backups.length ? undefined : search.trim() ? "No matches." : "No backups yet."}
+              list={listView}
             >
-              {backups.map(card)}
+              {listView
+                ? <ModlistTable items={rowsOf(backups)} label="Backups" layoutKey="modlists-saved-columns" sortKey="modlists-backups-sort" rowSize={rowSize} />
+                : backups.map(card)}
             </ModlistSection>
           )}
           {online.sections}

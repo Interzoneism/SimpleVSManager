@@ -5,6 +5,8 @@ import { useCloudStatus, useHideOnline, useMoveCloudIdentity, useOnlineModlists,
 import { formatAgo } from "../../lib/format";
 import { ModCards } from "../modlists/ModCards";
 import { ModlistCard } from "../modlists/ModlistCard";
+import { ModlistTable, type ModlistListItem } from "../modlists/ModlistTable";
+import type { RowSize } from "../mods/ModTable";
 
 const UPVOTE_TIP = "Upvote modlists that someone has put effort into, so they show up above the rest. Upvotes are anonymous, and you don't need to have tried the modlist.";
 import { filterOnline, onlineGameVersions, type OnlineSort } from "./onlineView";
@@ -25,10 +27,13 @@ interface Options {
   /** The online listing is only fetched while the section is open. */
   communityCollapsed: boolean;
   onToggleCommunity: () => void;
+  /** Show the lists as a table instead of cards. */
+  listView?: boolean;
+  rowSize?: RowSize;
 }
 
 export function useOnlineModlistSections({
-  offline, search, selected, onSelect, onDeselect, onLoad, onShowLocal, communityCollapsed, onToggleCommunity,
+  offline, search, selected, onSelect, onDeselect, onLoad, onShowLocal, communityCollapsed, onToggleCommunity, listView = false, rowSize = "small",
 }: Options) {
   const status = useCloudStatus(!offline);
   const listing = useOnlineModlists(!offline && !communityCollapsed);
@@ -71,7 +76,7 @@ export function useOnlineModlistSections({
   const hideList = ({ entry }: OnlineEntry) =>
     hide.mutate({ registryId: entry.registryId }, { onSuccess: () => onDeselect(entry.registryId) });
 
-  const onCardMenu = (event: MouseEvent<HTMLButtonElement>, list: OnlineEntry) => {
+  const onCardMenu = (event: MouseEvent<HTMLElement>, list: OnlineEntry) => {
     const { entry, localId } = list;
     onSelect(entry.registryId);
     openMenu(event, `Actions for ${entry.name ?? "this modlist"}`, [[
@@ -129,6 +134,29 @@ export function useOnlineModlistSections({
     );
   };
 
+  const row = (list: OnlineEntry): ModlistListItem => {
+    const { entry } = list;
+    return {
+      key: entry.registryId,
+      name: entry.name ?? "Unnamed modlist",
+      icon: entry.icon,
+      iconColor: entry.iconColor,
+      kindIcon: "community",
+      author: entry.uploader,
+      mods: entry.mods.length,
+      gameVersion: entry.gameVersion,
+      followers: list.subscribers,
+      upvotes: list.upvotes,
+      updatedMs: entry.updatedMs,
+      detail: `Revision ${entry.revision}`,
+      following: list.subscribed,
+      selected: selected === entry.registryId,
+      onSelect: () => onSelect(entry.registryId),
+      onLoad: busy ? undefined : () => startLoad(list),
+      onContextMenu: (event) => onCardMenu(event, list),
+    };
+  };
+
   if (offline) {
     return { sections: <p className="muted small section-empty">Offline mode is on.</p> };
   }
@@ -136,13 +164,13 @@ export function useOnlineModlistSections({
   const noMatches = filtering ? "No matches." : null;
   const communityToolbar = (
     <div className="mods-toolbar wrap section-toolbar">
-        <select aria-label="Sort online modlists" value={sort} onChange={(e) => setSort(e.target.value as OnlineSort)}>
+        {!listView && <select aria-label="Sort online modlists" value={sort} onChange={(e) => setSort(e.target.value as OnlineSort)}>
           <option value="newest">Recently updated</option>
           <option value="upvotes">Most upvoted</option>
           <option value="subscribers">Most followed</option>
           <option value="mods">Most mods</option>
           <option value="name">Name</option>
-        </select>
+        </select>}
         <select aria-label="Filter by game version" value={gameVersion} onChange={(e) => setGameVersion(e.target.value)}>
           <option value="">Any game version</option>
           {gameVersion && !gameVersions.includes(gameVersion) && <option value={gameVersion}>VS {gameVersion}.x</option>}
@@ -184,8 +212,11 @@ export function useOnlineModlistSections({
             onToggle={onToggleCommunity}
             toolbar={communityToolbar}
             empty={!loaded ? "Loading online modlists…" : visible.length ? undefined : noMatches ?? "No modlists."}
+            list={listView}
           >
-            {visible.map(card)}
+            {listView
+              ? <ModlistTable items={visible.map(row)} label="From the community" layoutKey="modlists-community-columns" sortKey="modlists-community-sort" rowSize={rowSize} online />
+              : visible.map(card)}
           </ModlistSection>
     </>
   );

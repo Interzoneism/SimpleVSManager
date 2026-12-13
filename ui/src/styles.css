@@ -1451,3 +1451,20 @@ button.details-section-toggle:hover:not(:disabled) { background: transparent; co
 .profile-create-note { margin: 8px 0 0; }
 .profile-install-progress { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
 .profile-install-progress progress { width: 100%; }
+
+/* --- Modlists list view --- */
+.modlists-table { flex: none; margin-bottom: 4px; }
+.modlists-table .mod-scroll { overflow-x: auto; overflow-y: visible; }
+.modlists-table .mod-row:not(.mod-header) { cursor: pointer; }
+.modlists-table .mod-row:focus-visible { outline-offset: -2px; }
+.modlist-row-icon {
+  display: inline-grid; place-items: center; box-sizing: border-box;
+  color: var(--accent); background: var(--selection);
+}
+.modlist-row-icon .nerd-icon { font-size: calc(var(--mod-icon-size, 32px) * 0.5); line-height: 1; }
+.modlist-row-icon .ui-icon { width: calc(var(--mod-icon-size, 32px) * 0.5); height: calc(var(--mod-icon-size, 32px) * 0.5); }
+.modlist-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.modlist-row-title .mod-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.modlist-row-title .badge { margin: 0; flex: none; }
+.modlist-row-mark { display: inline-flex; flex: none; color: var(--accent); }
+.modlists-table .cell.num { font-variant-numeric: tabular-nums; }
