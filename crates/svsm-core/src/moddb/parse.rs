@@ -70,8 +70,57 @@ pub fn tags_support_target(tags: &[String], target: Option<&str>, exact: bool) -
     tags.iter().any(|t| version::supports_version(t, &target, exact))
 }
 
+/// Turns a Mod DB file address into a full web address. The API used to give absolute CDN
+/// addresses; since December 2026 it gives site-relative ones such as `/download//x.zip`.
+pub fn absolute_url(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    if raw.starts_with("https://") || raw.starts_with("http://") {
+        return Some(raw.to_string());
+    }
+    if let Some(rest) = raw.strip_prefix("//") {
+        return Some(format!("https://{rest}"));
+    }
+    if raw.starts_with('/') {
+        return Some(format!("{SITE_URL}{raw}"));
+    }
+    None
+}
+
+/// Where a release's file can be downloaded. Relative `mainfile`s from the API lack the file id
+/// (`/download//name.zip`, which the site can't serve), so those are rebuilt the way the site's
+/// own Files tab links them: `/download/<fileid>/<filename>`.
+fn release_download_url(v: &Value) -> Option<String> {
+    let main = string(v, "mainfile").unwrap_or_default();
+    let main = main.trim();
+    if main.starts_with("https://") || main.starts_with("http://") {
+        return Some(main.to_string());
+    }
+    let file_id = int(v, "fileid").filter(|&id| id > 0);
+    let file_name = string(v, "filename")
+        .filter(|n| !n.is_empty())
+        .or_else(|| main.rsplit('/').next().filter(|n| !n.is_empty()).map(str::to_string));
+    if let (Some(id), Some(name)) = (file_id, file_name) {
+        let name: String = name
+            .chars()
+            .map(|c| match c {
+                ' ' => "%20".to_string(),
+                '#' => "%23".to_string(),
+                '?' => "%3F".to_string(),
+                '%' => "%25".to_string(),
+                c => c.to_string(),
+            })
+            .collect();
+        return Some(format!("{SITE_URL}/download/{id}/{name}"));
+    }
+    // "/download//name.zip" without a file id can't be served; anything else relative can.
+    if main.contains("/download//") {
+        return None;
+    }
+    absolute_url(main)
+}
+
 fn release(v: &Value, target: Option<&str>, exact: bool) -> Option<ModDbRelease> {
-    let download_url = string(v, "mainfile").filter(|u| u.starts_with("http://") || u.starts_with("https://"))?;
+    let download_url = release_download_url(v)?;
     let version = string(v, "modversion").or_else(|| string(v, "version"))?;
     let game_versions = strings(v, "tags");
     Some(ModDbRelease {
@@ -130,7 +179,7 @@ pub fn build_info(mod_id: &str, raw: &Value, target: Option<&str>, exact: bool, 
 /// Screenshots of a raw `mod` object. Skips entries without a usable web address (2.x also
 /// dropped ones with an invalid file id).
 pub fn screenshots(raw: &Value) -> Vec<ModDbScreenshot> {
-    let web = |s: Option<String>| s.filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+    let web = |s: Option<String>| s.as_deref().and_then(absolute_url);
     raw.get("screenshots")
         .and_then(Value::as_array)
         .map(|all| {
@@ -150,7 +199,7 @@ pub fn screenshots(raw: &Value) -> Vec<ModDbScreenshot> {
 
 /// The picture the Mod DB shows on its mod cards (`logofiledb`), from a raw `mod` object.
 pub fn db_logo(raw: &Value) -> Option<String> {
-    string(raw, "logofiledb").or_else(|| string(raw, "logofile"))
+    string(raw, "logofiledb").or_else(|| string(raw, "logofile")).and_then(|u| absolute_url(&u))
 }
 
 /// The mod's description (HTML) from a raw `mod` object, as plain text.
@@ -173,7 +222,7 @@ pub fn list_entry(v: &Value) -> Option<ModDbListEntry> {
         url_alias: string(v, "urlalias"),
         side: string(v, "side"),
         kind: string(v, "type"),
-        logo_url: string(v, "logofiledb").or_else(|| string(v, "logo")),
+        logo_url: string(v, "logofiledb").or_else(|| string(v, "logo")).and_then(|u| absolute_url(&u)),
         tags: strings(v, "tags"),
         downloads: count(v, "downloads").unwrap_or(0),
         follows: count(v, "follows").unwrap_or(0),

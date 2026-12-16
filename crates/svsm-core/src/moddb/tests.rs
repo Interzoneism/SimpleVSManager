@@ -283,3 +283,35 @@ fn release_is_offered_over_its_release_candidate() {
     let info = parse::build_info("vsroofing", &raw, Some("1.22.7"), false, 1.0);
     assert!(updates::summarize(&info, Some("2.1.2"), Some("1.22.7"), false, None, false).update.is_none());
 }
+
+/// Since December 2026 the Mod DB API gives site-relative `mainfile`s with the file id missing
+/// (`/download//x.zip`). Every release used to be dropped, which greyed out every Install button.
+#[test]
+fn relative_mainfile_from_the_dec_2026_api_still_gives_releases() {
+    let raw = serde_json::json!({
+        "modid": 14225, "assetid": 84685, "name": "Better Vanilla UI",
+        "releases": [
+            { "releaseid": 70506, "mainfile": "/download//BetterVanillaUI_1.4.2.zip", "filename": "BetterVanillaUI_1.4.2.zip",
+              "fileid": 147154, "tags": ["1.22.7"], "modidstr": "bettervanillaui", "modversion": "1.4.2", "created": "2026-12-11 00:41:36" },
+            { "mainfile": "/download//No File Id.zip", "filename": "No File Id.zip", "modversion": "1.0.0", "tags": ["1.22.7"] },
+            { "mainfile": "/download/99/Other.zip", "modversion": "0.9.0", "tags": ["1.22.7"] },
+        ],
+        "screenshots": [{ "fileid": 5, "mainfile": "/files/shot.png", "thumbnailfilename": "//moddbcdn.vintagestory.at/t.png" }],
+    });
+    let info = parse::build_info("bettervanillaui", &raw, Some("1.22.7"), false, 1.0);
+    let versions: Vec<&str> = info.releases.iter().map(|r| r.version.as_str()).collect();
+    assert_eq!(versions, ["1.4.2", "0.9.0"]);
+    assert_eq!(info.releases[0].download_url, "https://mods.vintagestory.at/download/147154/BetterVanillaUI_1.4.2.zip");
+    assert_eq!(info.releases[1].download_url, "https://mods.vintagestory.at/download/99/Other.zip");
+    assert!(info.find_release("1.4.2").is_some());
+    assert_eq!(info.latest_compatible().map(|r| r.version.as_str()), Some("1.4.2"));
+    assert_eq!(info.screenshots[0].url, "https://mods.vintagestory.at/files/shot.png");
+    assert_eq!(info.screenshots[0].thumbnail_url.as_deref(), Some("https://moddbcdn.vintagestory.at/t.png"));
+    assert_eq!(parse::latest_version(&raw).as_deref(), Some("1.4.2"));
+}
+
+#[test]
+fn absolute_mainfile_is_kept_as_is() {
+    let info = parse::build_info("vsroofing", &roofing(), None, false, 1.0);
+    assert_eq!(info.releases[0].download_url, "https://moddbcdn.vintagestory.at/vsroofing_2.1.2.zip");
+}
