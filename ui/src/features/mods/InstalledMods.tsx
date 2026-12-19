@@ -298,26 +298,16 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   const filters: { value: StatusFilter; label: string; count: number }[] = [
     { value: "all", label: summary.total === 1 ? "mod" : "mods", count: summary.total },
     { value: "active", label: "enabled", count: enabledCount },
+    { value: "disabled", label: "disabled", count: summary.total - enabledCount },
     { value: "updates", label: updateCount === 1 ? "update" : "updates", count: updateCount },
     { value: "problems", label: summary.problems === 1 ? "problem" : "problems", count: summary.problems },
   ];
-  const availableFilters = filters.filter((filter) => filter.count > 0);
-  const disabledCount = summary.total - enabledCount;
+  const availableFilters = filters.filter((filter) => filter.count > 0 || filter.value === status);
 
   return (
     <div className="workspace-page">
       {availableFilters.length > 0 && (
-        <div
-          className="library-status"
-          role="group"
-          aria-label="Filter installed mods by status"
-          title={disabledCount ? "Right-click for the disabled mods filter" : undefined}
-          onContextMenu={disabledCount ? (event) => openMenu(event, "Mod status", [[{
-            label: disabledCount + " disabled",
-            checked: status === "disabled",
-            run: () => setStatus(status === "disabled" ? "all" : "disabled"),
-          }]]) : undefined}
-        >
+        <div className="library-status" role="group" aria-label="Filter installed mods by status">
           {availableFilters.map((filter, index) => (
             <Fragment key={filter.value}>
               {index > 0 && <span aria-hidden="true">·</span>}
