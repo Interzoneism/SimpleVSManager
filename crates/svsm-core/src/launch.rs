@@ -11,6 +11,10 @@ use crate::platform::Os;
 /// inherit them or it may load our libraries instead of the system's.
 const APPIMAGE_ENV: &[&str] = &["APPIMAGE", "APPDIR", "OWD", "ARGV0", "LD_LIBRARY_PATH", "LD_PRELOAD", "GDK_PIXBUF_MODULE_FILE", "GIO_MODULE_DIR", "GTK_PATH", "GTK_EXE_PREFIX", "GTK_DATA_PREFIX", "GSETTINGS_SCHEMA_DIR", "PYTHONHOME", "PERLLIB", "QT_PLUGIN_PATH", "XDG_DATA_DIRS"];
 
+/// Set by the app when it chose `GDK_BACKEND=x11` itself (AppImage on Wayland), so the game
+/// gets the user's own environment back.
+pub const FORCED_GDK_BACKEND_ENV: &str = "SVSM_FORCED_GDK_BACKEND";
+
 /// Builds the launch command for a game executable.
 pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
     game_command_with(os, executable, data_dir, &[])
@@ -48,6 +52,9 @@ pub fn game_command_with(os: Os, executable: &Path, data_dir: &Path, extra: &[st
     if os == Os::Linux && std::env::var_os("APPIMAGE").is_some() {
         for key in APPIMAGE_ENV {
             cmd.env_remove(key);
+        }
+        if std::env::var_os(FORCED_GDK_BACKEND_ENV).is_some() {
+            cmd.env_remove("GDK_BACKEND").env_remove(FORCED_GDK_BACKEND_ENV);
         }
     }
     detach(&mut cmd);
