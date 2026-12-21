@@ -26,6 +26,26 @@ use std::path::PathBuf;
 
 use tauri::Manager;
 
+/// The AppImage carries GTK from the oldest supported Ubuntu, and that GTK's Wayland backend
+/// can crash on newer compositors (seen on Fedora: segfault in `wl_proxy_get_version` inside
+/// the bundled libgdk). XWayland is always there on those desktops, so an AppImage started in
+/// a Wayland session uses it unless the user picked a backend. Must run before any thread is
+/// started and before GTK loads. The .deb/.rpm use the system's GTK and are left alone.
+/// Returns whether it set the variable.
+fn prefer_x11_in_appimage() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+        if set("APPIMAGE") && set("WAYLAND_DISPLAY") && set("DISPLAY") && !set("GDK_BACKEND") {
+            std::env::set_var("GDK_BACKEND", "x11");
+            // Tells the game launcher not to pass our choice on to the game.
+            std::env::set_var(svsm_core::launch::FORCED_GDK_BACKEND_ENV, "1");
+            return true;
+        }
+    }
+    false
+}
+
 /// Single place that lists every command, so the app and the bindings exporter can't drift.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -146,7 +166,11 @@ pub use logging::APP_LOGS_DIR;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let forced_x11 = prefer_x11_in_appimage();
     logging::init();
+    if forced_x11 {
+        tracing::info!("AppImage on Wayland: using GDK_BACKEND=x11 (set GDK_BACKEND=wayland to override)");
+    }
 
     let builder = specta_builder();
 
