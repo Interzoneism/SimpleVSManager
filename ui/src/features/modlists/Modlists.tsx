@@ -1,3 +1,4 @@
+import { useMenuActions } from "../../components/pageActions";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from "react";
 import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import type { LoadMode, ModlistKind, ModlistSource, ModlistSummary, Os } from "../../bindings";
@@ -259,6 +260,15 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
   const saved = sortSaved(filterModlists(all, ["modlist", "group"], search));
   const backups = filterModlists(all, ["backup"], search);
   const hasDetails = chosen.length > 0 || !!online.details;
+  const single = !busy && chosen.length === 1 && !chosen[0].error ? chosen[0] : null;
+  useMenuActions("modlists", {
+    listView: () => setView("list"),
+    cardView: () => setView("cards"),
+    updateList: !!single && canUpdateMods(single) && (() => void doUpdateMods(single)),
+    pdf: !!single && (() => void doExport(single, "pdf")),
+    json: !!single && (() => void doExport(single, "json")),
+  });
+
   const card = (m: ModlistSummary) => (
     <ModlistCard
       key={m.id}
@@ -286,13 +296,13 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
           <button
             type="button"
             className="primary"
-            onClick={() => setDialog({ kind: "group", group: null, members: chosen.filter((c) => c.kind !== "group").map((c) => c.id) })}
+            data-action="group" onClick={() => setDialog({ kind: "group", group: null, members: chosen.filter((c) => c.kind !== "group").map((c) => c.id) })}
           >
             <Icon name="plus" />New group…
           </button>
-          <button type="button" onClick={() => void doImport()} disabled={importFile.isPending}><Icon name="import" />Import file…</button>
+          <button type="button" data-action="importList" onClick={() => void doImport()} disabled={importFile.isPending}><Icon name="import" />Import file…</button>
           <button type="button" onClick={() => openFolder.mutate("modlists")}><Icon name="folder" />Open folder</button>
-          <input
+          <input data-action="findList"
             type="search"
             className="search"
             placeholder="Search all modlists"
@@ -354,7 +364,7 @@ export function Modlists({ os, offline, droppedFile, onDroppedFileHandled }: Pro
                 >
                   <Icon name="plus" />New group from these…
                 </button>
-                <button type="button" className="danger" disabled={del.isPending} onClick={() => void remove(chosen)}><Icon name="trash" />Delete…</button>
+                <button type="button" className="danger" disabled={del.isPending} data-action="deleteList" onClick={() => void remove(chosen)}><Icon name="trash" />Delete…</button>
               </div>
               <ul className="details-list">{chosen.map((c) => <li key={c.id}>{c.name}</li>)}</ul>
             </>
@@ -465,7 +475,7 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
             title={entry.subscription ? undefined : "Change icon"}
             aria-label="Change icon"
             disabled={busy || !!entry.error || !!entry.subscription}
-            onClick={onChangeIcon}
+            data-action="listIcon" onClick={onChangeIcon}
           >
             <ModlistIcon icon={entry.icon} fallback={kindIcons[entry.kind]} />
           </button>
@@ -485,14 +495,14 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
           {slot ? `, ${slot.subscribers} following` : ""}.
           <div className="link-row">
             {entry.published.changed && (
-              <button type="button" className="primary" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => publishing.publish(entry)}>
+              <button type="button" className="primary" disabled={busy || !!publishing.blocked} title={blockedTitle} data-action="publish" onClick={() => publishing.publish(entry)}>
                 <Icon name="published" />Publish changes
               </button>
             )}
-            <button type="button" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => publishing.editDetails(entry)}>
+            <button type="button" disabled={busy || !!publishing.blocked} title={blockedTitle} data-action="editPublished" onClick={() => publishing.editDetails(entry)}>
               <Icon name="edit" />Edit online details…
             </button>
-            <button type="button" className="link-button small" disabled={busy || !!publishing.blocked} title={blockedTitle} onClick={() => void publishing.unpublish(entry)}>
+            <button type="button" className="link-button small" disabled={busy || !!publishing.blocked} title={blockedTitle} data-action="unpublish" onClick={() => void publishing.unpublish(entry)}>
               <Icon name="unpublish" size={13} />Unpublish…
             </button>
           </div>
@@ -508,9 +518,9 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
           {!entry.subscription.sourceGone && "Stop following to edit it."}
           <div className="link-row">
             {entry.subscription.updateAvailable && !entry.subscription.sourceGone && (
-              <button type="button" className="primary" disabled={busy} onClick={onSync}><Icon name="update" />Get the update</button>
+              <button type="button" className="primary" disabled={busy} data-action="syncList" onClick={onSync}><Icon name="update" />Get the update</button>
             )}
-            <button type="button" className="link-button small" disabled={busy} onClick={onUnsubscribe}><Icon name="unfollow" size={13} />Stop following</button>
+            <button type="button" className="link-button small" disabled={busy} data-action="unfollow" onClick={onUnsubscribe}><Icon name="unfollow" size={13} />Stop following</button>
           </div>
         </div>
       )}
@@ -530,7 +540,7 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
               className="primary"
               disabled={!!entry.error || busy}
               title={entry.downloadsNeeded ? `${entry.downloadsNeeded} to download` : undefined}
-              onClick={onQuickSwitch ?? (() => onLoad("replace"))}
+              data-action="switchList" onClick={onQuickSwitch ?? (() => onLoad("replace"))}
             >
               <Icon name="swap" />{onQuickSwitch ? "Quick switch" : "Switch to this…"}
             </button>
@@ -538,17 +548,17 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
         <button
           type="button"
           disabled={!!entry.error || busy}
-          onClick={() => onLoad()}
+          data-action="loadList" onClick={() => onLoad()}
         >
           <Icon name="load" />Load…
         </button>
-        {entry.kind === "group" && <button type="button" disabled={busy} onClick={onEditGroup}><Icon name="edit" />Edit group…</button>}
+        {entry.kind === "group" && <button type="button" disabled={busy} data-action="editGroup" onClick={onEditGroup}><Icon name="edit" />Edit group…</button>}
         {canBePublished(entry) && !entry.published && (
           <button
             type="button"
             disabled={busy || !!publishing.blocked}
             title={blockedTitle ?? `${publishing.usedSlots} of 5 published`}
-            onClick={() => publishing.publish(entry)}
+            data-action="publish" onClick={() => publishing.publish(entry)}
           >
             <Icon name="published" />Publish
           </button>
@@ -557,7 +567,7 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
           type="button"
           aria-haspopup="menu"
           disabled={!!entry.error || busy}
-          onClick={(event) => openMenu(event, "Export as", [[
+          data-action="exportList" onClick={(event) => openMenu(event, "Export as", [[
             { label: "PDF file…", run: () => onExport("pdf") },
             { label: "JSON file…", run: () => onExport("json") },
           ]], { below: true })}
@@ -565,11 +575,11 @@ function ModlistDetails({ entry, busy, onLoad, onQuickSwitch, onExport, onCopy, 
           <Icon name="export" />Export…
         </button>
         {hasCommands && showServerCommands && (
-          <button type="button" onClick={onCopy}>
+          <button type="button" data-action="serverCommands" onClick={onCopy}>
             <Icon name="copy" />Copy server commands
           </button>
         )}
-        <button type="button" className="danger" disabled={busy} onClick={onDelete}><Icon name="trash" />Delete…</button>
+        <button type="button" className="danger" disabled={busy} data-action="deleteList" onClick={onDelete}><Icon name="trash" />Delete…</button>
       </div>
 
       {entry.group && (

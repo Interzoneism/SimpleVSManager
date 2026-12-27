@@ -13,9 +13,13 @@ function renderWithQuery(ui: React.ReactElement) {
 
 const env: DetectedEnvironment = {
   os: "linux",
+  flatpak: false,
+  flatpakAvailable: false,
   settings: {
     schemaVersion: 1,
     gameDirectory: null,
+    useFlatpak: false,
+    clearGameCacheOnLaunch: false,
     dataDirectory: "/chosen",
     closeAfterLaunch: true,
     offlineMode: false,
@@ -72,4 +76,10 @@ test("shows detected folders, version, warnings and settings", () => {
   expect(screen.getByText("Off")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Choose…" })).toBeInTheDocument();
   expect(screen.getByRole("checkbox", { name: /Close the manager/ })).toBeChecked();
+});
+
+test("a detected Flatpak does not need a native game folder", () => {
+  renderWithQuery(<EnvironmentDetails env={{ ...env, flatpak: true, flatpakAvailable: true }} />);
+  expect(screen.getByText("Vintage Story (Flatpak)")).toBeVisible();
+  expect(screen.queryByText(/Vintage Story wasn't found/)).toBeNull();
 });

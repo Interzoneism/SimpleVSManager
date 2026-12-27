@@ -9,6 +9,7 @@ import {
   useSetCloseAfterLaunch,
   useSetDataDirectory,
   useSetGameDirectory,
+  useSelectFlatpak,
 } from "../../api";
 import { AppearanceSettings, BackupSettings, ModlistSettings, ProfileSettings } from "./MoreSettings";
 import { UpdateSettings } from "./UpdateSettings";
@@ -35,7 +36,7 @@ export function SetupOverview({ env }: { env: DetectedEnvironment }) {
       <section className="settings-section settings-folders" aria-labelledby="folders-heading">
         <div className="setup-toolbar">
           <h2 id="folders-heading">Game and data folders</h2>
-          <button type="button" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+          <button type="button" data-action="detect" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
             <Icon name="search" />{refresh.isPending ? "Searching…" : "Search again"}
           </button>
         </div>
@@ -57,6 +58,8 @@ export function SetupOverview({ env }: { env: DetectedEnvironment }) {
 }
 
 export function EnvironmentDetails({ env }: { env: DetectedEnvironment }) {
+  const flatpak = useSelectFlatpak();
+  useErrorToast(flatpak.error);
   const setGame = useSetGameDirectory();
   const setData = useSetDataDirectory();
   const closeAfterLaunch = useSetCloseAfterLaunch();
@@ -103,15 +106,21 @@ export function EnvironmentDetails({ env }: { env: DetectedEnvironment }) {
         </ul>
       )}
 
+      {env.flatpakAvailable && (!env.settings.useFlatpak || env.settings.customShortcutPath) && (
+        <button type="button" data-action="flatpak" disabled={flatpak.isPending} onClick={() => flatpak.mutate()}>
+          Use Flatpak for this profile{env.settings.customShortcutPath ? " and clear launch shortcut" : ""}
+        </button>
+      )}
+      {env.flatpak && env.flatpakAvailable && <p className="muted small">Flatpak gets access to the selected data folder for this launch only.</p>}
       <div className="folder-cards">
         <FolderCard
-          title="Game folder"
+          title={env.flatpak ? "Vintage Story (Flatpak)" : "Game folder"}
           folder="game"
           detected={env.gameDir}
-          missingText="Vintage Story wasn't found."
+          missingText={env.flatpak ? (env.flatpakAvailable ? "Managed by Flatpak" : "Flatpak installation not found.") : "Vintage Story wasn't found."}
           executable={env.gameExecutable ?? undefined}
           onChange={() => pick("Choose the Vintage Story game folder", env.gameDir?.path, (p) => setGame.mutate(p))}
-          onReset={env.settings.gameDirectory ? () => setGame.mutate(null) : undefined}
+          onReset={env.settings.gameDirectory || env.settings.useFlatpak ? () => setGame.mutate(null) : undefined}
           error={setGame.error?.message}
         />
         <FolderCard
@@ -145,7 +154,7 @@ export function EnvironmentDetails({ env }: { env: DetectedEnvironment }) {
       <label className="checkbox-row">
         <input
           type="checkbox"
-          checked={env.settings.closeAfterLaunch}
+          data-action="closeOnLaunch" checked={env.settings.closeAfterLaunch}
           disabled={closeAfterLaunch.isPending}
           onChange={(e) => closeAfterLaunch.mutate(e.target.checked)}
         />
@@ -174,8 +183,8 @@ function CustomShortcut({ env }: { env: DetectedEnvironment }) {
     <div className="setting-row custom-shortcut">
       <span>Launch through a shortcut</span>
       {current ? <code className="path small">{current}</code> : <span className="muted small">Off</span>}
-      <button type="button" disabled={set.isPending} onClick={() => void pick()}><Icon name="edit" />{current ? "Change…" : "Choose…"}</button>
-      {current && <button type="button" disabled={set.isPending} onClick={() => set.mutate(null)}><Icon name="eraser" />Clear</button>}
+      <button type="button" disabled={set.isPending} data-action="pickShortcut" onClick={() => void pick()}><Icon name="edit" />{current ? "Change…" : "Choose…"}</button>
+      {current && <button type="button" disabled={set.isPending} data-action="clearShortcut" onClick={() => set.mutate(null)}><Icon name="eraser" />Clear</button>}
     </div>
   );
 }
@@ -239,12 +248,12 @@ function FolderCard(props: {
           </button>
         )}
         {props.onChange && (
-          <button type="button" onClick={props.onChange}>
+          <button type="button" data-action={"change-" + props.folder} onClick={props.onChange}>
             <Icon name="edit" />{props.changeLabel ?? "Change…"}
           </button>
         )}
         {props.onReset && (
-          <button type="button" onClick={props.onReset}>
+          <button type="button" data-action={"reset-" + props.folder} onClick={props.onReset}>
             <Icon name="detect" />{props.resetLabel ?? "Auto-detect"}
           </button>
         )}

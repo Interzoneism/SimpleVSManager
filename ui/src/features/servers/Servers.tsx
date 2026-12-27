@@ -143,14 +143,14 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
       <div className="installed-main">
         <div className="mods-toolbar wrap" role="group" aria-label="Server actions">
           <div className="segmented" role="group" aria-label="Server list">
-            <button type="button" aria-pressed={view === "mine"} onClick={() => setView("mine")}>
+            <button type="button" aria-pressed={view === "mine"} data-action="mine" onClick={() => setView("mine")}>
               <Icon name="star" />My servers{saved.data ? ` (${savedList.length})` : ""}
             </button>
-            <button type="button" aria-pressed={view === "public"} onClick={() => setView("public")}>
+            <button type="button" aria-pressed={view === "public"} data-action="public" onClick={() => setView("public")}>
               <Icon name="globe" />Public servers{publicList ? ` (${publicList.length})` : ""}
             </button>
           </div>
-          <input
+          <input data-action="findServer"
             type="search"
             className="search"
             placeholder={view === "public" ? "Search servers and mods" : "Search your servers"}
@@ -158,9 +158,9 @@ export function Servers({ enabled, gameVersion, shortcut }: { enabled: boolean; 
             value={filter.search}
             onChange={(e) => set("search", e.target.value)}
           />
-          <button type="button" onClick={() => setDialog({ kind: "edit", server: null })}><Icon name="plus" />Add server</button>
+          <button type="button" data-action="addServer" onClick={() => setDialog({ kind: "edit", server: null })}><Icon name="plus" />Add server</button>
           {view === "public" && (
-            <button type="button" disabled={listed.isFetching} onClick={() => void listed.refetch()}>
+            <button type="button" disabled={listed.isFetching} data-action="refreshServers" onClick={() => void listed.refetch()}>
               <Icon name="refresh" />{listed.isFetching ? "Refreshing…" : "Refresh"}
             </button>
           )}
@@ -382,11 +382,11 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
       <div className="server-badges"><ServerBadges listed={l} saved={s.saved} gameVersion={gameVersion} /></div>
 
       <div className="details-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => onJoin(false)}>
+        <button type="button" className="primary" disabled={busy} data-action="join" onClick={() => onJoin(false)}>
           <Icon name="play" />{joining ? "Starting…" : "Join"}
         </button>
-        <button type="button" disabled={busy} onClick={() => onJoin(true)}><Icon name="edit" />Join with password…</button>
-        <button type="button" onClick={onFavorite} aria-pressed={!!s.saved?.favorite}>
+        <button type="button" disabled={busy} data-action="joinPassword" onClick={() => onJoin(true)}><Icon name="edit" />Join with password…</button>
+        <button type="button" data-action="starServer" onClick={onFavorite} aria-pressed={!!s.saved?.favorite}>
           <Icon name="star" />{s.saved?.favorite ? "Unfavorite" : "Favorite"}
         </button>
       </div>
@@ -401,7 +401,7 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
         <dt>Address</dt>
         <dd>
           <code>{s.address}</code>{" "}
-          <button type="button" className="link-button small" onClick={copy} title="Copy the address to share it"><Icon name="copy" size={13} />Copy</button>
+          <button type="button" className="link-button small" data-action="address" onClick={copy} title="Copy the address to share it"><Icon name="copy" size={13} />Copy</button>
         </dd>
         {l && (<><dt>Players</dt><dd>{playersLabel(l)}</dd></>)}
         {l?.gameVersion && (<><dt>Game version</dt><dd>{l.gameVersion}</dd></>)}
@@ -414,8 +414,8 @@ function ServerDetails({ server: s, gameVersion, busy, joining, rows, onJoin, on
       {s.saved?.notes && <p className="server-description">{s.saved.notes}</p>}
       {(onEdit || onRemove) && (
         <div className="link-row">
-          {onEdit && <button type="button" className="link-button small" onClick={onEdit}><Icon name="edit" size={13} />Edit</button>}
-          {onRemove && <button type="button" className="link-button small" onClick={onRemove}><Icon name="trash" size={13} />Remove</button>}
+          {onEdit && <button type="button" className="link-button small" data-action="editServer" onClick={onEdit}><Icon name="edit" size={13} />Edit</button>}
+          {onRemove && <button type="button" className="link-button small" data-action="removeServer" onClick={onRemove}><Icon name="trash" size={13} />Remove</button>}
         </div>
       )}
 

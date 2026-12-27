@@ -187,6 +187,7 @@ pub struct PreferencesPatch {
     pub target_game_version: Option<String>,
     pub require_exact_version_match: Option<bool>,
     pub mod_cache_limit_mb: Option<u32>,
+    pub clear_game_cache_on_launch: Option<bool>,
     /// Skip (`version` set) or un-skip (`version` null) a mod's offered version.
     pub skip: Option<SkipChange>,
     pub update_excluded: Option<FlagChange>,
@@ -222,6 +223,9 @@ pub async fn update_preferences(state: State<'_, AppState>, patch: PreferencesPa
         }
         if let Some(v) = patch.require_exact_version_match {
             s.require_exact_version_match = v;
+        }
+        if let Some(v) = patch.clear_game_cache_on_launch {
+            s.clear_game_cache_on_launch = v;
         }
         if let Some(v) = patch.mod_cache_limit_mb {
             s.mod_cache_limit_mb = v;

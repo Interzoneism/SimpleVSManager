@@ -9,6 +9,7 @@ import {
   useProfileGameVersions,
   useSetDataDirectory,
   useSetGameDirectory,
+  useSelectFlatpak,
 } from "../../api";
 import { Modal } from "../modlists/Modal";
 import { Icon } from "../../components/Icon";
@@ -22,27 +23,30 @@ export function profileNames(env: DetectedEnvironment): string[] {
 }
 
 /** Switch, create, duplicate, rename and delete game profiles (opened from the header). */
-export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onClose: () => void }) {
+export type ProfileMode = "manage" | "create" | "duplicate" | "rename" | "install";
+export function ProfilesDialog({ env, onClose, mode = "manage" }: { env: DetectedEnvironment; onClose: () => void; mode?: ProfileMode }) {
   const change = useChangeProfile();
+  const flatpak = useSelectFlatpak();
+  const [newFlatpak, setNewFlatpak] = useState(false);
   const setGame = useSetGameDirectory();
   const setData = useSetDataDirectory();
   const install = useInstallGameVersion();
-  useErrorToast(change.error ?? setGame.error ?? setData.error ?? install.error);
+  useErrorToast(change.error ?? flatpak.error ?? setGame.error ?? setData.error ?? install.error);
   const s = env.settings;
   const names = profileNames(env);
-  const busy = change.isPending || setGame.isPending || setData.isPending || install.isPending;
-  const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(null);
+  const busy = flatpak.isPending || change.isPending || setGame.isPending || setData.isPending || install.isPending;
+  const [renaming, setRenaming] = useState<{ from: string; to: string } | null>(mode === "rename" ? { from: s.activeProfile, to: s.activeProfile } : null);
   const versions = useProfileGameVersions(env).data ?? {};
-  const [newName, setNewName] = useState("");
+  const [newName, setNewName] = useState(mode === "duplicate" ? s.activeProfile + " copy" : "");
   /** Duplicating this profile instead of picking folders. */
-  const [copyFrom, setCopyFrom] = useState<string | null>(null);
+  const [copyFrom, setCopyFrom] = useState<string | null>(mode === "duplicate" ? s.activeProfile : null);
   /** null = the active profile's game folder. */
   const [newGame, setNewGame] = useState<string | null>(null);
   /** null = a new, empty data folder. */
   const [newData, setNewData] = useState<string | null>(null);
   /** Download this game version for the new profile (Linux and macOS). */
   const [installVersion, setInstallVersion] = useState<string | null>(null);
-  const [showVersions, setShowVersions] = useState(false);
+  const [showVersions, setShowVersions] = useState(mode === "install" && env.os !== "windows");
   const canInstall = env.os !== "windows";
   const installable = useInstallableGameVersions(canInstall && showVersions);
   const [progress, setProgress] = useState<GameInstallProgress | null>(null);
@@ -65,6 +69,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
     setNewName("");
     setCopyFrom(null);
     setNewGame(null);
+    setNewFlatpak(false);
     setNewData(null);
     setInstallVersion(null);
     setShowVersions(false);
@@ -87,7 +92,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
       {
         action: "create",
         name: newName,
-        folders: copyFrom ? { kind: "copy", profile: copyFrom } : { kind: "folders", gameDirectory: game, dataDirectory: newData },
+        folders: copyFrom ? { kind: "copy", profile: copyFrom } : { kind: "folders", flatpak: newFlatpak, gameDirectory: game, dataDirectory: newData },
       },
       { onSuccess: resetNew },
     );
@@ -113,7 +118,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
   return (
     <Modal title="Game profiles" onClose={onClose} busy={busy}>
       <p className="muted small profiles-intro">
-        A profile is one Vintage Story setup: a game folder, which decides the game version, and a data folder with its own mods,
+        A profile pairs a Vintage Story installation with a data folder containing its own mods,
         worlds and settings. Use profiles to keep different game versions apart. To swap mods in one install use Modlists, and
         to tie mods to a world use Worlds.
       </p>
@@ -183,7 +188,8 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
                 <dl className="profile-folders">
                   <dt>Game folder</dt>
                   <dd>
-                    <span className="profile-path" title={env.gameDir?.path}>{env.gameDir?.path ?? "Not found"}</span>
+                    <span className="profile-path" title={env.gameDir?.path}>{env.flatpak ? "Vintage Story (Flatpak)" : env.gameDir?.path ?? "Not found"}</span>
+                    {env.flatpakAvailable && (!env.settings.useFlatpak || env.settings.customShortcutPath) && <button type="button" className="link-button small" disabled={busy} onClick={() => flatpak.mutate()}>Use Flatpak{env.settings.customShortcutPath ? " and clear shortcut" : ""}</button>}
                     <button type="button" className="link-button small" disabled={busy} onClick={() => pick("Choose the Vintage Story game folder", env.gameDir?.path, (p) => setGame.mutate(p))}>
                       Change…
                     </button>
@@ -199,7 +205,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
               ) : (
                 <dl className="profile-folders muted">
                   <dt>Game folder</dt>
-                  <dd><span className="profile-path" title={stored?.gameDirectory ?? undefined}>{stored?.gameDirectory ?? "Found automatically"}</span></dd>
+                  <dd><span className="profile-path" title={stored?.gameDirectory ?? undefined}>{stored?.useFlatpak ? "Vintage Story (Flatpak)" : stored?.gameDirectory ?? "Found automatically"}</span></dd>
                   <dt>Data folder</dt>
                   <dd><span className="profile-path" title={stored?.dataDirectory ?? undefined}>{stored?.dataDirectory ?? "Found automatically"}</span></dd>
                 </dl>
@@ -217,7 +223,7 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
       >
         <h3>New profile</h3>
         <div className="profile-create-row">
-          <input ref={nameInput} type="text" placeholder="Profile name" aria-label="New profile name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <input autoFocus={mode === "create" || mode === "duplicate" || mode === "install"} ref={nameInput} type="text" placeholder="Profile name" aria-label="New profile name" value={newName} onChange={(e) => setNewName(e.target.value)} />
           <button type="submit" className="primary" disabled={!newName.trim() || busy || (showVersions && !installVersion && !copyFrom)}>
             <Icon name={installVersion && !copyFrom ? "download" : "plus"} />{installVersion && !copyFrom ? "Install, create and switch" : "Create and switch"}
           </button>
@@ -234,13 +240,14 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
               <span className="profile-path" title={installVersion ? undefined : newGame ?? env.gameDir?.path}>
                 {installVersion
                   ? `Download Vintage Story ${installVersion}${chosenDownload?.size ? ` (${chosenDownload.size})` : ""}`
-                  : newGame ?? `Same as now${env.gameVersion ? ` (Vintage Story ${env.gameVersion})` : ""}`}
+                  : newFlatpak || (!newGame && env.flatpak) ? "Vintage Story (Flatpak)" : newGame ?? `Same as now${env.gameVersion ? ` (Vintage Story ${env.gameVersion})` : ""}`}
               </span>
               <button
                 type="button"
                 className="link-button small"
                 disabled={busy}
                 onClick={() => pick("Choose the game folder for the new profile", newGame ?? env.gameDir?.path, (p) => {
+                  setNewFlatpak(false);
                   setNewGame(p);
                   setInstallVersion(null);
                   setShowVersions(false);
@@ -248,16 +255,23 @@ export function ProfilesDialog({ env, onClose }: { env: DetectedEnvironment; onC
               >
                 Choose…
               </button>
+              {env.flatpakAvailable && !newFlatpak && <button type="button" className="link-button small" disabled={busy} onClick={() => {
+                setNewGame(null);
+                setNewFlatpak(true);
+                setInstallVersion(null);
+                setShowVersions(false);
+              }}>Use Flatpak</button>}
               {canInstall && !showVersions && (
-                <button type="button" className="link-button small" disabled={busy} onClick={() => setShowVersions(true)}>Install a version…</button>
+                <button type="button" className="link-button small" disabled={busy} onClick={() => { setNewFlatpak(false); setShowVersions(true); }}>Install a version…</button>
               )}
-              {(newGame || installVersion || showVersions) && (
+              {(newFlatpak || newGame || installVersion || showVersions) && (
                 <button
                   type="button"
                   className="link-button small"
                   disabled={busy}
                   onClick={() => {
                     setNewGame(null);
+                    setNewFlatpak(false);
                     setInstallVersion(null);
                     setShowVersions(false);
                   }}

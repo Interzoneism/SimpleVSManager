@@ -24,6 +24,7 @@ pub struct Settings {
     pub schema_version: u32,
     /// Game folder picked by the user. `None` = auto-detect.
     pub game_directory: Option<String>,
+    pub use_flatpak: bool,
     /// Data folder picked by the user. `None` = auto-detect.
     pub data_directory: Option<String>,
     /// Close the manager after launching the game.
@@ -35,6 +36,7 @@ pub struct Settings {
     pub target_game_version: Option<String>,
     /// Only treat a release as compatible if it lists the exact game version.
     pub require_exact_version_match: bool,
+    pub clear_game_cache_on_launch: bool,
     /// Size cap for downloaded and replaced mod versions kept under `Temp Cache/Cached Mods`
     /// (for rollback and offline installs). 0 = keep nothing.
     pub mod_cache_limit_mb: u32,
@@ -104,6 +106,7 @@ pub struct Settings {
 pub struct Profile {
     pub name: String,
     pub game_directory: Option<String>,
+    pub use_flatpak: bool,
     pub data_directory: Option<String>,
     pub target_game_version: Option<String>,
     pub custom_shortcut_path: Option<String>,
@@ -167,6 +170,8 @@ impl Default for Settings {
         Self {
             schema_version: CURRENT_SCHEMA,
             game_directory: None,
+            use_flatpak: false,
+            clear_game_cache_on_launch: false,
             data_directory: None,
             close_after_launch: false,
             offline_mode: false,
@@ -284,6 +289,7 @@ impl Settings {
         Profile {
             name: self.active_profile.clone(),
             game_directory: self.game_directory.clone(),
+            use_flatpak: self.use_flatpak,
             data_directory: self.data_directory.clone(),
             target_game_version: self.target_game_version.clone(),
             custom_shortcut_path: self.custom_shortcut_path.clone(),
@@ -311,6 +317,7 @@ impl Settings {
         }
         self.active_profile = target.name;
         self.game_directory = target.game_directory;
+        self.use_flatpak = target.use_flatpak;
         self.data_directory = target.data_directory;
         self.target_game_version = target.target_game_version;
         self.custom_shortcut_path = target.custom_shortcut_path;

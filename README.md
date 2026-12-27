@@ -16,6 +16,12 @@
 <li>Presets are gone! Mods that are disabled will not be saved to a modlist</li>
 </ul>
 <p>&nbsp;</p>
+<p><strong>Custom buttons</strong></p>
+<p>Click <strong>+</strong> next to the sidebar toggle. Choose a symbol, optional text and an action. For quick access to the current profile’s mods, choose <strong>Open Mods folder</strong>. Right-click a button to edit, move or remove it. Buttons are saved on this device. Actions that work on a selection use the selected items on the relevant page.</p>
+<p><strong>Flatpak on Linux</strong></p>
+<p>Use <strong>Search again</strong> in Settings after installing Vintage Story. If you have both native and Flatpak versions, select <strong>Use Flatpak</strong> for the desired profile. You can also choose Flatpak when creating a profile. Choose a dedicated data folder for each profile. The manager grants the game access to an external profile folder for that launch only.</p>
+<p><strong>Game mod cache</strong></p>
+<p>Under Settings → Mod DB and updates, clear extracted mods now or enable automatic cleanup before launch. This removes only <code>Cache/unpack</code> in the active data folder. The game rebuilds it as needed. Automatic cleanup is off by default and skips custom launch shortcuts, which can use a different data folder.</p>
 <p><strong>Managing installed mods</strong></p>
 <ul>
 <li>Enable, disable and delete mods, one at a time or many at once</li>

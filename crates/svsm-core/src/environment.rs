@@ -50,6 +50,8 @@ pub struct DetectedEnvironment {
     pub manager_dir: DetectedPath,
     pub data_dir: Option<DetectedPath>,
     pub game_dir: Option<DetectedPath>,
+    pub flatpak_available: bool,
+    pub flatpak: bool,
     pub game_executable: Option<String>,
     pub game_version: Option<String>,
     /// Name of the active profile in the WPF config, if one was found.
@@ -76,7 +78,12 @@ pub fn detect_environment(host: &HostEnv) -> DetectedEnvironment {
 }
 
 /// Same as [`detect_environment`] with settings already loaded.
-pub fn detect_environment_with(host: &HostEnv, settings: &Settings, mut warnings: Vec<String>) -> DetectedEnvironment {
+pub fn detect_environment_with(host: &HostEnv, settings: &Settings, warnings: Vec<String>) -> DetectedEnvironment {
+    let location = crate::launch::flatpak_location(host);
+    detect_with_install(host, settings, warnings, location)
+}
+
+fn detect_with_install(host: &HostEnv, settings: &Settings, mut warnings: Vec<String>, location: Option<PathBuf>) -> DetectedEnvironment {
     let (manager_dir, manager_kind) = paths::resolve_manager_dir(host);
     let manager_source = match manager_kind {
         paths::ManagerDirKind::Custom => PathSource::CustomPointer,
@@ -96,7 +103,7 @@ pub fn detect_environment_with(host: &HostEnv, settings: &Settings, mut warnings
     // Data folder.
     let user_data = settings.data_dir();
     let legacy_data = legacy_folders.and_then(|l| l.data_directory.clone());
-    let data_dir = if let Some(p) = user_data.as_ref().filter(|p| p.is_dir()) {
+    let mut data_dir = if let Some(p) = user_data.as_ref().filter(|p| p.is_dir()) {
         Some(DetectedPath::new(p, PathSource::UserSetting))
     } else {
         if let Some(p) = &user_data {
@@ -145,12 +152,38 @@ pub fn detect_environment_with(host: &HostEnv, settings: &Settings, mut warnings
         }
     };
 
+    // A manually selected deployment is only useful for reading metadata.
+    // Its executable depends on libraries mounted by flatpak run.
+    let packaged = host.os == Os::Linux && (user_game.as_deref().is_some_and(crate::launch::is_flatpak_path)
+        || game_dir.as_ref().is_some_and(|g| crate::launch::is_flatpak_path(Path::new(&g.path))));
+    let flatpak = host.os == Os::Linux && (settings.use_flatpak || packaged || (game_executable.is_none() && location.is_some()));
+    let (game_dir, game_executable) = if flatpak {
+        if location.is_none() {
+            warnings.push("Vintage Story Flatpak is unavailable. Install it or choose a native game folder.".into());
+        }
+        // Never fall back to another profile if a custom Flatpak folder was disconnected.
+        if let Some(p) = user_data.as_ref() {
+            data_dir = Some(DetectedPath::new(p, PathSource::UserSetting));
+        } else if !data_dir.as_ref().is_some_and(|d| d.source == PathSource::LegacyConfig) {
+            data_dir = host.home.as_ref().map(|home| {
+                let p = home.join(".var/app").join(crate::launch::FLATPAK_ID).join("config/VintagestoryData");
+                DetectedPath::new(&p, if p.exists() { PathSource::Detected } else { PathSource::Default })
+            });
+        }
+        let dir = location.as_ref().map(|p| p.join("files/extra/vintagestory")).filter(|p| p.is_dir());
+        (dir.map(|p| DetectedPath::new(&p, PathSource::Detected)), None)
+    } else {
+        (game_dir, game_executable)
+    };
+
     let game_version = game_dir
         .as_ref()
         .and_then(|g| game_version::detect_game_version(Path::new(&g.path)));
 
     DetectedEnvironment {
         os: host.os,
+        flatpak_available: location.is_some(),
+        flatpak,
         settings: {
             let mut s = settings.clone();
             if let Some(l) = &legacy {
@@ -174,6 +207,32 @@ pub fn detect_environment_with(host: &HostEnv, settings: &Settings, mut warnings
 mod tests {
     use super::*;
     use crate::paths::tests::fake_host;
+
+    #[test]
+    fn flatpak_uses_private_data_or_the_chosen_profile() {
+        let t = tempfile::tempdir().unwrap();
+        let host = fake_host(t.path(), Os::Linux);
+        let location = Some(t.path().join("deployment"));
+        let mut settings = Settings::default();
+        let env = detect_with_install(&host, &settings, vec![], location.clone());
+        assert!(env.flatpak && env.flatpak_available && env.game_executable.is_none());
+        assert!(Path::new(&env.data_dir.unwrap().path).ends_with(".var/app/at.vintagestory.VintageStory/config/VintagestoryData"));
+        settings.use_flatpak = true;
+        settings.data_directory = Some(t.path().display().to_string());
+        settings.switch_profile("Other").unwrap();
+        assert!(!settings.use_flatpak);
+        settings.switch_profile("Default").unwrap();
+        assert!(settings.use_flatpak);
+        let env = detect_with_install(&host, &settings, vec![], location.clone());
+        assert_eq!(env.data_dir.unwrap().path, t.path().display().to_string());
+        settings.data_directory = Some(t.path().join("offline").display().to_string());
+        let missing = detect_with_install(&host, &settings, vec![], location);
+        let missing = missing.data_dir.unwrap();
+        assert_eq!(missing.source, PathSource::UserSetting);
+        assert!(!missing.exists);
+        let env = detect_with_install(&host, &settings, vec![], None);
+        assert!(env.flatpak && !env.flatpak_available && env.game_executable.is_none());
+    }
 
     #[test]
     fn empty_machine() {

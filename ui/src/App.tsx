@@ -1,4 +1,7 @@
 import { Activity, memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { HeaderButtons } from "./components/HeaderButtons";
+import { runPageAction } from "./components/pageActions";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useAppInfo, useEnvironment, useLaunchGame, useManagerUpdate,
   useInstallManagerUpdate } from "./api";
@@ -14,11 +17,11 @@ import { HelpDialog } from "./features/help/HelpDialog";
 import { InstallLinkDialogs } from "./features/installLinks/InstallLinkDialog";
 import { CurrentReleaseNotesDialog, ManagerUpdateDialog } from "./features/help/ManagerChangelog";
 import { LaunchDialog, useLaunchProgress } from "./features/launch/LaunchDialog";
-import { ProfilesDialog } from "./features/profiles/ProfilesDialog";
+import { ProfilesDialog, profileNames, type ProfileMode } from "./features/profiles/ProfilesDialog";
 import { Icon, type IconName } from "./components/Icon";
 import { toast, Toaster, useErrorToast } from "./components/Toast";
 import { useLayoutPreference } from "./components/SplitWorkspace";
-import { useContextMenu } from "./components/ContextMenu";
+import { copyText, useContextMenu } from "./components/ContextMenu";
 
 // Memoized so a hidden page doesn't re-render whenever the app shell does (tab switches etc.).
 const InstalledModsPage = memo(InstalledMods);
@@ -98,7 +101,7 @@ export default function App() {
   // A new object each time, so asking for the same mod again still selects its file.
   const [configMod, setConfigMod] = useState<{ modId: string } | null>(null);
   const [help, setHelp] = useState(false);
-  const [profilesOpen, setProfilesOpen] = useState(false);
+  const [profileMode, setProfileMode] = useState<ProfileMode | null>(null);
   // Help's "What's new": the running version's release notes.
   const [releaseNotes, setReleaseNotes] = useState(false);
   // The update offer with the notes of every version up to the new one.
@@ -182,7 +185,8 @@ export default function App() {
     });
   }, [update?.version]);
   const shortcut = env.data?.settings.customShortcutPath;
-  const canLaunch = !!shortcut || (!!env.data?.gameExecutable && dataReady);
+  const flatpakReady = env.data?.flatpak && env.data.flatpakAvailable && (dataReady || env.data.dataDir?.source === "default");
+  const canLaunch = !!shortcut || !!flatpakReady || (!!env.data?.gameExecutable && dataReady);
 
   return (
     <div className={`app${sidebarCollapsed ? " sidebar-collapsed" : ""}`}>
@@ -218,6 +222,46 @@ export default function App() {
           >
             <Icon name="sidebar" />
           </button>
+          <HeaderButtons pages={pages} profiles={env.data ? profileNames(env.data) : []}
+            globals={[
+              { id: "launch", label: "Launch Vintage Story", run: () => {
+                if (canLaunch && !launch.isPending) launch.mutate();
+                else toast.info("Check your game and data folders in Settings.");
+              } },
+              { id: "profiles", label: "Create or manage game profiles", run: () => setProfileMode("manage") },
+              ...[
+                ["copyGame", "Copy game folder path", env.data?.gameDir?.path],
+                ["copyData", "Copy data folder path", env.data?.dataDir?.path],
+                ["copyManager", "Copy manager folder path", env.data?.managerDir.path],
+                ["copyExe", "Copy executable path", env.data?.gameExecutable],
+              ].map(([id, label, path]) => ({ id: id!, label: label!, run: () => {
+                if (path) void copyText(path).catch(() => toast.error("Couldn’t copy path."));
+                else toast.info("This path is unavailable for the current profile.");
+              } })),
+              { id: "newProfile", label: "Create a game profile", run: () => setProfileMode("create") },
+              { id: "copyProfile", label: "Duplicate active profile", run: () => setProfileMode("duplicate") },
+              { id: "renameProfile", label: "Rename active profile", run: () => setProfileMode("rename") },
+              { id: "deleteProfile", label: "Choose an inactive profile to delete…", run: () => setProfileMode("manage") },
+              ...(env.data?.os !== "windows" ? [{ id: "installGame", label: "Install a game version…", run: () => setProfileMode("install") }] : []),
+              { id: "sidebar", label: "Expand or collapse sidebar", run: () => setSidebarCollapsed(!sidebarCollapsed) },
+              { id: "help", label: "Open Help", run: () => setHelp(true) },
+              { id: "notes", label: "Show release notes", run: () => setReleaseNotes(true) },
+              { id: "updates", label: "Check for manager updates", run: async () => {
+                const result = await managerUpdate.refetch();
+                if (result.error) toast.error(result.error.message);
+                else if (result.data) setUpdateDialog(true);
+                else toast.info("No manager update available.");
+              } },
+            ]}
+            navigate={(page, action) => {
+              if (!action) return setTab(page);
+              // Mount the target tab before resolving its controls, including previously hidden Activity children.
+              flushSync(() => setTab(page));
+              if (!main.current || !runPageAction(main.current, page, action)) {
+                toast.info("Action unavailable. Check your selection and the controls on this page.");
+              }
+            }}
+          />
           <div className="header-spacer" />
           {update && !installUpdate.isPending && (
             <button type="button" className="badge-button update-badge" title={`Simple VS Manager ${update.version} is available`} onClick={() => setUpdateDialog(true)}>
@@ -236,7 +280,7 @@ export default function App() {
             </div>
           )}
           {env.data && (
-            <button type="button" className="profile-button" title="Switch or manage game profiles" aria-haspopup="dialog" onClick={() => setProfilesOpen(true)}>
+            <button type="button" className="profile-button" title="Switch or manage game profiles" aria-haspopup="dialog" onClick={() => setProfileMode("manage")}>
               <span className="profile-dot" aria-hidden="true" />
               <span>{env.data.settings.activeProfile}</span>
             </button>
@@ -261,7 +305,7 @@ export default function App() {
             <div className="setup-empty">
               <span className="empty-icon"><Icon name="folder" /></span>
               <h2>Data folder not found</h2>
-              <p className="muted">Set your Vintage Story data folder in Settings.</p>
+              <p className="muted">{flatpakReady ? "Launch Vintage Story to create the Flatpak data folder." : "Set your Vintage Story data folder in Settings."}</p>
               <button type="button" className="primary" onClick={() => setTab("settings")}><Icon name="settings" />Open Settings</button>
             </div>
           )}
@@ -299,7 +343,7 @@ export default function App() {
           )}
         </main>
       </div>
-      {profilesOpen && env.data && <ProfilesDialog env={env.data} onClose={() => setProfilesOpen(false)} />}
+      {profileMode && env.data && <ProfilesDialog mode={profileMode} env={env.data} onClose={() => setProfileMode(null)} />}
       {help && <HelpDialog onClose={() => setHelp(false)} onWhatsNew={() => {
         setHelp(false);
         setReleaseNotes(true);

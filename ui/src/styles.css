@@ -187,6 +187,16 @@ button.nav-button {
   box-shadow: var(--material-bevel);
 }
 .header-spacer { flex: 1; }
+.add-shortcut { margin-left: -6px; flex: none; }
+.header-buttons { display: flex; gap: 6px; min-width: 40px; overflow-x: auto; scrollbar-width: thin; padding-block: 3px; }
+.header-buttons button { flex: none; padding-inline: 9px; }
+.header-buttons span, .button-editor .modal-actions button:first-child { max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.button-editor, .button-editor label { display: grid; gap: 10px; min-width: 0; }
+.button-editor label { gap: 5px; }
+.button-editor fieldset { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; min-width: 0; border: 1px solid var(--warm-divider); }
+.button-editor .icon-button[aria-pressed=true] { outline: 2px solid var(--secondary-accent); }
+.button-editor input, .button-editor select { width: 100%; min-width: 0; }
+.button-editor p { margin: 0; }
 .sidebar-toggle { color: var(--palette-grey); }
 .header-versions { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .game-version { color: var(--palette-grey); font-size: 12px; white-space: nowrap; }

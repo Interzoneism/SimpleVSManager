@@ -66,6 +66,7 @@ const paths = {
 };
 
 export type IconName = keyof typeof paths;
+export const iconNames = Object.keys(paths) as IconName[];
 
 /** A stroke icon from the app's own set. `filled` also fills the shape (a set favourite star, say). */
 export function Icon({ name, size = 18, filled = false }: { name: IconName; size?: number; filled?: boolean }) {

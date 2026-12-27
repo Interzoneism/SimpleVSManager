@@ -66,15 +66,15 @@ export function BackupSettings({ env, os }: { env: DetectedEnvironment; os: stri
 
   return (
     <section className="settings-section" aria-labelledby="backups-heading">
-      <h2 id="backups-heading">Data folder backups</h2>
+      <h2 tabIndex={-1} data-action="backups" id="backups-heading">Data folder backups</h2>
       <p className="muted small">Worlds, settings, mods and configs.</p>
       <label className="checkbox-row">
-        <input type="checkbox" checked={s.autoDataBackups} disabled={prefs.isPending} onChange={(e) => prefs.mutate({ autoDataBackups: e.target.checked })} />
+        <input type="checkbox" data-action="autoBackup" checked={s.autoDataBackups} disabled={prefs.isPending} onChange={(e) => prefs.mutate({ autoDataBackups: e.target.checked })} />
         Back up before every launch
       </label>
       <div className="setting-row">
         <label htmlFor="max-backups">Keep</label>
-        <select id="max-backups" value={s.maxDataBackups} onChange={(e) => prefs.mutate({ maxDataBackups: Number(e.target.value) })}>
+        <select data-action="maxBackups" id="max-backups" value={s.maxDataBackups} onChange={(e) => prefs.mutate({ maxDataBackups: Number(e.target.value) })}>
           {[0, 3, 5, 10, 20].map((n) => <option key={n} value={n}>{n === 0 ? "all backups" : `the newest ${n}`}</option>)}
         </select>
         <span className="muted small">per data folder and game version</span>
@@ -82,11 +82,11 @@ export function BackupSettings({ env, os }: { env: DetectedEnvironment; os: stri
       <div className="setting-row">
         <span>Location</span>
         <code className="path small">{list.data?.location ?? "…"}</code>
-        <button type="button" onClick={() => void pickLocation()}><Icon name="edit" />Change…</button>
-        {s.dataBackupLocation && <button type="button" onClick={() => prefs.mutate({ dataBackupLocation: "" })}><Icon name="reset" />Use default</button>}
+        <button type="button" data-action="backupLocation" onClick={() => void pickLocation()}><Icon name="edit" />Change…</button>
+        {s.dataBackupLocation && <button type="button" data-action="resetBackup" onClick={() => prefs.mutate({ dataBackupLocation: "" })}><Icon name="reset" />Use default</button>}
       </div>
       <div className="setting-row">
-        <button type="button" className="primary" disabled={busy} onClick={() => create.mutate()}><Icon name="backup" />Back up now</button>
+        <button type="button" className="primary" disabled={busy} data-action="backup" onClick={() => create.mutate()}><Icon name="backup" />Back up now</button>
         {busy && progress && (
           <span className="muted small">
             {Math.round(progress.percent)}% · {progress.label}
@@ -147,7 +147,7 @@ export function ModlistSettings() {
     <section className="settings-section" aria-labelledby="modlist-settings-heading">
       <h2 id="modlist-settings-heading">Modlists</h2>
       <label className="checkbox-row">
-        <input type="checkbox" checked={on} onChange={(e) => setRemembered(e.target.checked ? lastConfigs : "review")} />
+        <input type="checkbox" data-action="quickSwitch" checked={on} onChange={(e) => setRemembered(e.target.checked ? lastConfigs : "review")} />
         Quick switch (skip the review step)
       </label>
       {on && (
@@ -168,7 +168,7 @@ export function ModlistSettings() {
         </div>
       )}
       <label className="checkbox-row">
-        <input type="checkbox" checked={showServerCommands} onChange={(e) => setShowServerCommands(e.target.checked)} />
+        <input type="checkbox" data-action="showCommands" checked={showServerCommands} onChange={(e) => setShowServerCommands(e.target.checked)} />
         Show "Copy server commands" button
       </label>
     </section>
@@ -186,7 +186,7 @@ export function AppearanceSettings({ env }: { env: DetectedEnvironment }) {
       <h2 id="appearance-heading">Appearance and logging</h2>
       <div className="setting-row">
         <label htmlFor="theme">Theme</label>
-        <select id="theme" value={s.theme} onChange={(e) => prefs.mutate({ theme: e.target.value })}>
+        <select data-action="theme" id="theme" value={s.theme} onChange={(e) => prefs.mutate({ theme: e.target.value })}>
           <option value="darkVs">Dark VS</option>
           <option value="dark">Dark</option>
           <option value="light">Light</option>
@@ -194,7 +194,7 @@ export function AppearanceSettings({ env }: { env: DetectedEnvironment }) {
         </select>
       </div>
       <label className="checkbox-row">
-        <input type="checkbox" checked={s.verboseLogging} onChange={(e) => prefs.mutate({ verboseLogging: e.target.checked })} />
+        <input type="checkbox" data-action="verbose" checked={s.verboseLogging} onChange={(e) => prefs.mutate({ verboseLogging: e.target.checked })} />
         Detailed logging (after restart)
       </label>
       <div className="setting-row">

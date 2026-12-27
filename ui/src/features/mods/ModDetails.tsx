@@ -44,20 +44,20 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
       <aside className="details">
         <DetailsHeader title={`${mods.length} mods selected`} onClose={onClose} />
         <div className="details-actions">
-          <button type="button" disabled={busy} onClick={() => onSetActive(manageable, true)}><Icon name="toggleOn" />Enable all</button>
-          <button type="button" disabled={busy} onClick={() => onSetActive(manageable, false)}><Icon name="toggleOff" />Disable all</button>
+          <button type="button" disabled={busy} data-action="enableMany" onClick={() => onSetActive(manageable, true)}><Icon name="toggleOn" />Enable all</button>
+          <button type="button" disabled={busy} data-action="disableMany" onClick={() => onSetActive(manageable, false)}><Icon name="toggleOff" />Disable all</button>
           {withUpdates.length > 0 && (
-            <button type="button" className="primary" disabled={busy} onClick={() => onUpdate(withUpdates)}>
+            <button type="button" className="primary" disabled={busy} data-action="updateSelected" onClick={() => onUpdate(withUpdates)}>
               <Icon name="update" />Update {withUpdates.length}
             </button>
           )}
-          <button type="button" disabled={prefs.isPending} onClick={() => prefs.mutate({ updateExcluded: { modIds: ids, on: true } })}>
+          <button type="button" disabled={prefs.isPending} data-action="exclude" onClick={() => prefs.mutate({ updateExcluded: { modIds: ids, on: true } })}>
             <Icon name="skip" />Leave out of updates
           </button>
-          <button type="button" disabled={prefs.isPending} onClick={() => prefs.mutate({ updateExcluded: { modIds: ids, on: false } })}>
+          <button type="button" disabled={prefs.isPending} data-action="include" onClick={() => prefs.mutate({ updateExcluded: { modIds: ids, on: false } })}>
             <Icon name="update" />Include in updates
           </button>
-          <button type="button" className="danger" disabled={busy} onClick={() => onDelete(mods)}><Icon name="trash" />Delete…</button>
+          <button type="button" className="danger" disabled={busy} data-action="deleteMods" onClick={() => onDelete(mods)}><Icon name="trash" />Delete…</button>
         </div>
         <ul className="details-list">
           {mods.map((m) => (
@@ -114,28 +114,28 @@ export function ModDetails({ os, mods, db, busy, progress, onSetActive, onDelete
 
       <div className="mod-actions">
         {manageable.length > 0 && (
-          <button type="button" className={mod.isActive ? undefined : "primary"} disabled={busy} onClick={() => onSetActive([mod], !mod.isActive)}>
+          <button type="button" className={mod.isActive ? undefined : "primary"} disabled={busy} data-action={mod.isActive ? "disableMany" : "enableMany"} onClick={() => onSetActive([mod], !mod.isActive)}>
             <Icon name={mod.isActive ? "toggleOff" : "toggleOn"} />{mod.isActive ? "Disable" : "Enable"}
           </button>
         )}
         {summary?.update && (
-          <button type="button" className="primary" disabled={busy} title={summary.update.message} onClick={() => onUpdate([mod])}>
+          <button type="button" className="primary" disabled={busy} title={summary.update.message} data-action="updateSelected" onClick={() => onUpdate([mod])}>
             <Icon name="update" />Update to {summary.update.version}
           </button>
         )}
         {onEditConfig && mod.modId && (
-          <button type="button" onClick={() => onEditConfig(mod.modId)}>
+          <button type="button" data-action="editConfig" onClick={() => onEditConfig(mod.modId)}>
             <Icon name="config" />Config
           </button>
         )}
-        <button type="button" onClick={() => reveal.mutate(mod.key)}>
+        <button type="button" data-action="reveal" onClick={() => reveal.mutate(mod.key)}>
           <Icon name="folder" />Folder
         </button>
         {mod.website && (
-          <button type="button" title={mod.website} onClick={() => website.mutate(mod.key)}><Icon name="globe" />Website</button>
+          <button type="button" title={mod.website} data-action="website" onClick={() => website.mutate(mod.key)}><Icon name="globe" />Website</button>
         )}
         <span className="header-spacer" />
-        <button type="button" className="danger" disabled={busy} onClick={() => onDelete([mod])}><Icon name="trash" />Delete…</button>
+        <button type="button" className="danger" disabled={busy} data-action="deleteMods" onClick={() => onDelete([mod])}><Icon name="trash" />Delete…</button>
       </div>
       {progress.get(mod.key) && <p className="muted small">{progress.get(mod.key)}</p>}
       {actionError && <p className="error-text small">{actionError.message}</p>}
@@ -242,7 +242,7 @@ function ModDbPanel(props: {
       title="Versions and info"
       defaultCollapsed
       aside={summary.pageUrl && (
-        <button type="button" className="link-button small" onClick={() => openUrl.mutate(summary.pageUrl!)}><Icon name="external" size={13} />Open page</button>
+        <button type="button" className="link-button small" data-action="modPage" onClick={() => openUrl.mutate(summary.pageUrl!)}><Icon name="external" size={13} />Open page</button>
       )}
     >
       <div className="stat-tiles">
@@ -271,7 +271,7 @@ function ModDbPanel(props: {
       <label className="setting-line">
         <input
           type="checkbox"
-          checked={!excluded}
+          data-action="includeUpdates" checked={!excluded}
           disabled={prefs.isPending}
           onChange={(e) => prefs.mutate({ updateExcluded: { modIds: [mod.modId], on: !e.target.checked } })}
         />
@@ -286,13 +286,13 @@ function ModDbPanel(props: {
               type="button"
               className="link-button small"
               disabled={prefs.isPending}
-              onClick={() => prefs.mutate({ skip: { modId: mod.modId, version: summary.update!.version } })}
+              data-action="skip" onClick={() => prefs.mutate({ skip: { modId: mod.modId, version: summary.update!.version } })}
             >
               <Icon name="skip" size={13} />Skip {summary.update.version}
             </button>
           )}
           {summary.skippedVersion && (
-            <button type="button" className="link-button small" disabled={prefs.isPending} onClick={() => prefs.mutate({ skip: { modId: mod.modId, version: null } })}>
+            <button type="button" className="link-button small" disabled={prefs.isPending} data-action="unskip" onClick={() => prefs.mutate({ skip: { modId: mod.modId, version: null } })}>
               <Icon name="undo" size={13} />Stop skipping {summary.skippedVersion}
             </button>
           )}
@@ -314,7 +314,7 @@ function ModDbPanel(props: {
                 </option>
               ))}
             </select>
-            <button type="button" disabled={!picked || picked === mod.version || props.busy} onClick={() => props.onInstallVersion(picked)}>
+            <button type="button" disabled={!picked || picked === mod.version || props.busy} data-action="installVersion" onClick={() => props.onInstallVersion(picked)}>
               <Icon name="download" />Install
             </button>
           </div>

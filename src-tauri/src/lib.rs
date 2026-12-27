@@ -54,6 +54,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::get_environment,
             commands::refresh_environment,
             commands::set_game_directory,
+            commands::select_flatpak,
+            commands::clear_game_cache,
             commands::set_data_directory,
             commands::set_close_after_launch,
             commands::set_mod_shelves,
