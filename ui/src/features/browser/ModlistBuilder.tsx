@@ -19,7 +19,7 @@ export function BuilderToggle() {
       className={`builder-toggle${b.open ? " active" : ""}`}
       aria-pressed={b.open}
       title={b.open ? "Hide modlist builder" : "Modlist builder"}
-      onClick={() => builder.setOpen(!b.open)}
+      data-action="builder" onClick={() => builder.setOpen(!b.open)}
     >
       <Icon name="lists" />
       Modlist builder{b.entries.length > 0 && <span className="count-badge">{b.entries.length}</span>}
@@ -162,12 +162,12 @@ export function ModlistBuilder({ paneRef, dropActive, onClose }: {
         </span>
         <div className="header-spacer" />
         <button type="button" disabled={!b.entries.length && !b.sourceId && !b.name}
-          onClick={() => guarded("Discard this list?", () => builder.discard())}>
+          data-action="discardBuilder" onClick={() => guarded("Discard this list?", () => builder.discard())}>
           <Icon name="close" />Cancel
         </button>
         <button type="button" className="primary" disabled={!canSave}
           title={!b.entries.length ? "Add some mods first" : !b.sourceId && !b.name.trim() ? "Name the modlist" : undefined}
-          onClick={doSave}>
+          data-action="saveBuilder" onClick={doSave}>
           <Icon name="save" />{save.isPending ? "Saving…" : b.sourceId ? "Save changes" : "Save modlist"}
         </button>
       </div>

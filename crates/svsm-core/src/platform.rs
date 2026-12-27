@@ -121,8 +121,8 @@ impl Os {
             Os::Linux => host
                 .home
                 .iter()
-                // Flatpak sandboxes keep XDG config under ~/.var/app/<id>/config. App id unverified.
-                .map(|h| h.join(".var/app/at.vintagestory.VintageStory/config"))
+                // Flatpak sandboxes keep XDG config under ~/.var/app/<id>/config.
+                .map(|h| h.join(".var/app").join(crate::launch::FLATPAK_ID).join("config"))
                 .collect(),
         }
     }

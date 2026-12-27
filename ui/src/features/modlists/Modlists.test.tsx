@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { runPageAction } from "../../components/pageActions";
 import type { CloudStatus, ModlistSummary, OnlineEntry, OnlineListing } from "../../bindings";
 import { commands } from "../../bindings";
 import { Modlists } from "./Modlists";
@@ -224,6 +225,17 @@ test("the Delete key deletes the selected modlists after confirming, but not whi
   fireEvent.keyDown(within(saved).getByRole("button", { name: /Winter save/ }), { key: "Delete" });
   await vi.waitFor(() => expect(commands.deleteModlists).toHaveBeenCalledWith(["Modlists/Winter.json"]));
   expect(ask).toHaveBeenCalledTimes(1);
+});
+
+test("custom buttons switch between the modlist table and cards", async () => {
+  localStorage.clear();
+  const { container } = renderModlists();
+  await screen.findByRole("list", { name: "Saved modlists" });
+  act(() => { expect(runPageAction(container, "modlists", "listView")).toBe(true); });
+  expect(screen.getByRole("grid", { name: "Saved modlists" })).toBeVisible();
+  act(() => { expect(runPageAction(container, "modlists", "cardView")).toBe(true); });
+  expect(screen.getByRole("list", { name: "Saved modlists" })).toBeVisible();
+  localStorage.clear();
 });
 
 test("list view shows modlists as sortable tables and remembers the choice", async () => {

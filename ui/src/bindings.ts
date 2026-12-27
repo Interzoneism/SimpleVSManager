@@ -45,6 +45,22 @@ async setGameDirectory(path: string | null) : Promise<Result<DetectedEnvironment
     else return { status: "error", error: e  as any };
 }
 },
+async selectFlatpak() : Promise<Result<DetectedEnvironment, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("select_flatpak") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async clearGameCache() : Promise<Result<null, AppError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("clear_game_cache") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Sets (or with `null`, clears back to auto-detect) the data folder.
  */
@@ -1258,7 +1274,7 @@ failures: string[]; list: ModList }
  * author-set version: the revision counts mod changes.
  */
 export type DetailsEdit = { description: string | null; gameVersion: string | null; icon: string | null; iconColor: string | null }
-export type DetectedEnvironment = { os: Os; settings: Settings; managerDir: DetectedPath; dataDir: DetectedPath | null; gameDir: DetectedPath | null; gameExecutable: string | null; gameVersion: string | null; 
+export type DetectedEnvironment = { os: Os; settings: Settings; managerDir: DetectedPath; dataDir: DetectedPath | null; gameDir: DetectedPath | null; flatpakAvailable: boolean; flatpak: boolean; gameExecutable: string | null; gameVersion: string | null; 
 /**
  * Name of the active profile in the WPF config, if one was found.
  */
@@ -1757,7 +1773,7 @@ export type NewProfileFolders =
  * A game folder (`None` = the active profile's) and a data folder (`None` = a new, empty
  * one named after the profile, beside the active data folder).
  */
-{ kind: "folders"; gameDirectory: string | null; dataDirectory: string | null } | 
+{ kind: "folders"; gameDirectory: string | null; flatpak?: boolean; dataDirectory: string | null } | 
 /**
  * Every folder and setting of another profile.
  */
@@ -1820,7 +1836,7 @@ export type PreferencesPatch = { offlineMode: boolean | null;
 /**
  * `""` = installed game version, `"latest"` = any, or a version like `"1.21.0"`.
  */
-targetGameVersion: string | null; requireExactVersionMatch: boolean | null; modCacheLimitMb: number | null; 
+targetGameVersion: string | null; requireExactVersionMatch: boolean | null; modCacheLimitMb: number | null; clearGameCacheOnLaunch: boolean | null; 
 /**
  * Skip (`version` set) or un-skip (`version` null) a mod's offered version.
  */
@@ -1833,7 +1849,7 @@ modUsageTracking: boolean | null }
  * A game profile. The active profile's values live in the top-level settings fields; the
  * others are stored here and swapped in when switching.
  */
-export type Profile = { name: string; gameDirectory: string | null; dataDirectory: string | null; targetGameVersion: string | null; customShortcutPath: string | null }
+export type Profile = { name: string; gameDirectory: string | null; useFlatpak: boolean; dataDirectory: string | null; targetGameVersion: string | null; customShortcutPath: string | null }
 export type ProfileChange = { action: "switch"; name: string } | 
 /**
  * A new profile, switched to.
@@ -1951,7 +1967,7 @@ export type Settings = { schemaVersion: number;
 /**
  * Game folder picked by the user. `None` = auto-detect.
  */
-gameDirectory: string | null; 
+gameDirectory: string | null; useFlatpak: boolean; 
 /**
  * Data folder picked by the user. `None` = auto-detect.
  */
@@ -1972,7 +1988,7 @@ targetGameVersion: string | null;
 /**
  * Only treat a release as compatible if it lists the exact game version.
  */
-requireExactVersionMatch: boolean; 
+requireExactVersionMatch: boolean; clearGameCacheOnLaunch: boolean; 
 /**
  * Size cap for downloaded and replaced mod versions kept under `Temp Cache/Cached Mods`
  * (for rollback and offline installs). 0 = keep nothing.

@@ -449,7 +449,7 @@ fn data_backups_configs_and_profiles() {
     // A new profile gets its own empty data folder beside ours, and the same game folder.
     use crate::m5_commands::{NewProfileFolders, ProfileChange};
     let game = state.environment().game_dir.map(|g| g.path);
-    let folders = || NewProfileFolders::Folders { game_directory: None, data_directory: None };
+    let folders = || NewProfileFolders::Folders { flatpak: false, game_directory: None, data_directory: None };
     let env = run(crate::m5_commands::change_profile(state.clone(), ProfileChange::Create { name: "Survival 1.21".into(), folders: folders() })).unwrap();
     let new_data = env.settings.data_directory.clone().unwrap();
     assert_eq!(Path::new(&new_data).parent(), Path::new(&ours).parent());
@@ -633,6 +633,11 @@ fn changes_are_blocked_while_the_game_runs() {
     let before = std::fs::read_to_string(m.data.join("clientsettings.json")).unwrap();
     let key = key_of(&state, "carryon");
     *state.game_probe.write_safe() = std::sync::Arc::new(|| Some(svsm_core::game_process::RunningGame { pid: 1, name: "Vintagestory.exe".into() }));
+    let unpack = m.data.join("Cache/unpack");
+    std::fs::create_dir_all(&unpack).unwrap();
+    assert!(!state.environment().settings.clear_game_cache_on_launch);
+    assert!(run(crate::commands::clear_game_cache(state.clone())).is_err());
+    assert!(unpack.exists());
     let err = run(crate::commands::set_mods_active(m.app.handle().clone(), vec![key.clone()], false)).unwrap_err();
     assert!(err.message.contains("Vintage Story is running"), "{}", err.message);
     assert!(run(crate::commands::delete_mods(m.app.handle().clone(), vec![key.clone()])).is_err());
@@ -641,5 +646,7 @@ fn changes_are_blocked_while_the_game_runs() {
     assert!(m.data.join("Mods/CarryOn-1.14.0.zip").exists());
     assert_eq!(std::fs::read_to_string(m.data.join("clientsettings.json")).unwrap(), before);
     *state.game_probe.write_safe() = std::sync::Arc::new(|| None);
+    run(crate::commands::clear_game_cache(state.clone())).unwrap();
+    assert!(!unpack.exists());
     run(crate::commands::set_mods_active(m.app.handle().clone(), vec![key], false)).unwrap();
 }

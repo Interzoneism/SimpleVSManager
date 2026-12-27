@@ -29,7 +29,7 @@ export function FixDependencies({ mod, busy }: { mod: InstalledMod; busy: boolea
           type="button"
           className="primary"
           disabled={busy || fix.isPending}
-          onClick={() => fix.mutate(mod.key)}
+          data-action="fixDeps" onClick={() => fix.mutate(mod.key)}
         >
           <Icon name="wrench" />{fix.isPending ? "Fixing dependencies…" : "Fix dependencies"}
         </button>

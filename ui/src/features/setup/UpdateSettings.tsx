@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { DetectedEnvironment } from "../../bindings";
-import { useBrowseFacets, useClearModCache, useInstallLinksConfigurable, useModCacheStats, useSetInstallLinkHandler, useUpdatePreferences } from "../../api";
+import { toast } from "../../components/Toast";
+import { useClearGameCache, useBrowseFacets, useClearModCache, useInstallLinksConfigurable, useModCacheStats, useSetInstallLinkHandler, useUpdatePreferences } from "../../api";
 import { formatBytes } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 
@@ -10,6 +11,7 @@ const CACHE_CHOICES = [0, 512, 1024, 2048, 5120, 10240];
 /** Mod DB and update preferences, on the Settings tab. */
 export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
   const prefs = useUpdatePreferences();
+  const gameCache = useClearGameCache();
   const stats = useModCacheStats();
   const clear = useClearModCache();
   const s = env.settings;
@@ -29,7 +31,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
       <label className="checkbox-row">
         <input
           type="checkbox"
-          checked={s.offlineMode}
+          data-action="offline" checked={s.offlineMode}
           disabled={prefs.isPending}
           onChange={(e) => prefs.mutate({ offlineMode: e.target.checked })}
         />
@@ -39,7 +41,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
       <label className="checkbox-row">
         <input
           type="checkbox"
-          checked={s.modUsageTracking}
+          data-action="tracking" checked={s.modUsageTracking}
           disabled={prefs.isPending}
           onChange={(e) => prefs.mutate({ modUsageTracking: e.target.checked })}
         />
@@ -50,7 +52,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
         <label className="checkbox-row" title="The 1-click install buttons on the Mod DB open the manager, which asks before installing">
           <input
             type="checkbox"
-            checked={s.handleInstallLinks}
+            data-action="links" checked={s.handleInstallLinks}
             disabled={links.isPending}
             onChange={(e) => links.mutate(e.target.checked)}
           />
@@ -61,7 +63,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
       <div className="setting-row">
         <label htmlFor="target-version">Find updates for</label>
         <select
-          id="target-version"
+          data-action="target" id="target-version"
           value={custom ? "__custom" : target}
           disabled={prefs.isPending}
           onChange={(e) => {
@@ -91,17 +93,31 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
       <label className="checkbox-row">
         <input
           type="checkbox"
-          checked={s.requireExactVersionMatch}
+          data-action="exact" checked={s.requireExactVersionMatch}
           disabled={prefs.isPending || target === "latest"}
           onChange={(e) => prefs.mutate({ requireExactVersionMatch: e.target.checked })}
         />
         Require the exact game version (1.21.5, not 1.21.x)
       </label>
 
+      <h3>Game mod cache</h3>
+      <p className="muted small">Vintage Story rebuilds extracted mods in Cache/unpack when needed. Installed mods and downloaded versions are kept.</p>
+      <label className="checkbox-row">
+        <input type="checkbox" data-action="autoClear" checked={s.clearGameCacheOnLaunch} disabled={prefs.isPending}
+          onChange={(e) => prefs.mutate({ clearGameCacheOnLaunch: e.target.checked })} />
+        Clear the active profile’s game mod cache before launch
+      </label>
+      {s.customShortcutPath && <p className="muted small">Automatic cleanup is skipped for custom launch shortcuts.</p>}
+      <button type="button" disabled={!env.dataDir?.exists || gameCache.isPending}
+        onClick={() => gameCache.mutate(undefined, { onSuccess: () => toast.success("Game mod cache cleared.") })}>
+        <Icon name="eraser" />Clear game mod cache now
+      </button>
+      {gameCache.error && <p className="error-text small">{gameCache.error.message}</p>}
+      <h3>Manager download cache</h3>
       <div className="setting-row">
         <label htmlFor="cache-limit">Keep old and downloaded mod versions</label>
         <select
-          id="cache-limit"
+          data-action="limit" id="cache-limit"
           value={s.modCacheLimitMb}
           disabled={prefs.isPending}
           onChange={(e) => prefs.mutate({ modCacheLimitMb: Number(e.target.value) })}
@@ -116,7 +132,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
         <button
           type="button"
           disabled={clear.isPending || !stats.data?.bytes}
-          onClick={async () => {
+          data-action="clearManager" onClick={async () => {
             const ok = await ask("Delete every cached mod version and cached Mod DB data?", {
               title: "Clear cache",
               kind: "warning",
@@ -126,7 +142,7 @@ export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
             if (ok) clear.mutate();
           }}
         >
-          <Icon name="trash" />Clear cache
+          <Icon name="trash" />Clear download cache
         </button>
       </div>
       {(prefs.error ?? clear.error ?? links.error) && <p className="error-text small">{(prefs.error ?? clear.error ?? links.error)!.message}</p>}

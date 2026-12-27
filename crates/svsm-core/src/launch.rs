@@ -15,6 +15,17 @@ const APPIMAGE_ENV: &[&str] = &["APPIMAGE", "APPDIR", "OWD", "ARGV0", "LD_LIBRAR
 /// gets the user's own environment back.
 pub const FORCED_GDK_BACKEND_ENV: &str = "SVSM_FORCED_GDK_BACKEND";
 
+fn restore_host_environment(cmd: &mut Command) {
+    if std::env::var_os("APPIMAGE").is_some() {
+        for key in APPIMAGE_ENV {
+            cmd.env_remove(key);
+        }
+        if std::env::var_os(FORCED_GDK_BACKEND_ENV).is_some() {
+            cmd.env_remove("GDK_BACKEND").env_remove(FORCED_GDK_BACKEND_ENV);
+        }
+    }
+}
+
 /// Builds the launch command for a game executable.
 pub fn game_command(os: Os, executable: &Path, data_dir: &Path) -> Command {
     game_command_with(os, executable, data_dir, &[])
@@ -49,13 +60,8 @@ pub fn game_command_with(os: Os, executable: &Path, data_dir: &Path, extra: &[st
     cmd.arg("--dataPath").arg(data_dir).args(extra);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
 
-    if os == Os::Linux && std::env::var_os("APPIMAGE").is_some() {
-        for key in APPIMAGE_ENV {
-            cmd.env_remove(key);
-        }
-        if std::env::var_os(FORCED_GDK_BACKEND_ENV).is_some() {
-            cmd.env_remove("GDK_BACKEND").env_remove(FORCED_GDK_BACKEND_ENV);
-        }
+    if os == Os::Linux {
+        restore_host_environment(&mut cmd);
     }
     detach(&mut cmd);
     cmd
@@ -123,14 +129,21 @@ fn spawn_logged(mut cmd: Command) -> std::io::Result<()> {
 /// Flathub id of the Vintage Story Flatpak.
 pub const FLATPAK_ID: &str = "at.vintagestory.VintageStory";
 
-/// Linux: whether the game is installed as a Flatpak (per user or system wide).
-pub fn flatpak_installed(host: &crate::HostEnv) -> bool {
-    if host.os != Os::Linux {
-        return false;
+/// Ask Flatpak itself so user, system and additional installations all work.
+pub fn flatpak_location(host: &crate::HostEnv) -> Option<std::path::PathBuf> {
+    if host.os != Os::Linux || Os::current() != Os::Linux || host.home != dirs::home_dir() {
+        return None;
     }
-    let user = host.data_local_dir.as_ref().map(|d| d.join("flatpak/app").join(FLATPAK_ID));
-    let system = std::path::PathBuf::from("/var/lib/flatpak/app").join(FLATPAK_ID);
-    user.is_some_and(|p| p.is_dir()) || system.is_dir()
+    let mut cmd = Command::new("flatpak");
+    restore_host_environment(&mut cmd);
+    let output = cmd.args(["info", "--show-location", FLATPAK_ID]).output().ok()?;
+    let path = std::path::PathBuf::from(std::str::from_utf8(&output.stdout).ok()?.trim());
+    (output.status.success() && path.is_absolute()).then_some(path)
+}
+
+pub fn is_flatpak_path(path: &Path) -> bool {
+    path.ancestors().any(|p| p.file_name().is_some_and(|n| n == FLATPAK_ID)
+        && p.parent().is_some_and(|parent| parent.ends_with("app") && !parent.ends_with(".var/app")))
 }
 
 /// The command that starts the Flatpak with our data folder.
@@ -141,13 +154,18 @@ pub fn flatpak_command(data_dir: &Path) -> Command {
 /// [`flatpak_command`] with extra game arguments.
 pub fn flatpak_command_with(data_dir: &Path, extra: &[std::ffi::OsString]) -> Command {
     let mut cmd = Command::new("flatpak");
-    cmd.arg("run").arg(FLATPAK_ID).arg("--dataPath").arg(data_dir).args(extra);
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if std::env::var_os("APPIMAGE").is_some() {
-        for key in APPIMAGE_ENV {
-            cmd.env_remove(key);
-        }
+    cmd.arg("run");
+    // The sandbox already owns its private folder. Grant only the selected external
+    // profile, for this invocation, before the app id and the game's own arguments.
+    let private = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".var/app").join(FLATPAK_ID));
+    if !private.is_some_and(|p| data_dir.starts_with(p)) {
+        let mut grant = std::ffi::OsString::from("--filesystem=");
+        grant.push(data_dir);
+        cmd.arg(grant);
     }
+    cmd.arg(FLATPAK_ID).arg("--dataPath").arg(data_dir).args(extra);
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    restore_host_environment(&mut cmd);
     detach(&mut cmd);
     cmd
 }
@@ -155,7 +173,12 @@ pub fn flatpak_command_with(data_dir: &Path, extra: &[std::ffi::OsString]) -> Co
 /// Starts the Flatpak version of the game.
 pub fn launch_flatpak(data_dir: &Path, extra: &[std::ffi::OsString]) -> CoreResult<()> {
     std::fs::create_dir_all(data_dir).map_err(|e| CoreError::io(data_dir, e))?;
-    spawn_logged(flatpak_command_with(data_dir, extra)).map_err(|e| CoreError::io(Path::new("flatpak"), e))
+    let resolved = data_dir.canonicalize().map_err(|e| CoreError::io(data_dir, e))?;
+    let home = std::env::var_os("HOME").and_then(|p| Path::new(&p).canonicalize().ok());
+    if resolved.parent().is_none() || home.as_ref().is_some_and(|h| h.starts_with(&resolved)) || resolved.to_string_lossy().contains(':') {
+        return Err(CoreError::io(data_dir, std::io::Error::other("Choose a dedicated Flatpak profile folder without a colon.")));
+    }
+    spawn_logged(flatpak_command_with(&resolved, extra)).map_err(|e| CoreError::io(Path::new("flatpak"), e))
 }
 
 /// Linux: starts a `.desktop` shortcut with `gio launch` (opening it would usually show it
@@ -164,11 +187,7 @@ pub fn launch_desktop_entry(entry: &Path) -> CoreResult<()> {
     let mut cmd = Command::new("gio");
     cmd.arg("launch").arg(entry);
     cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    if std::env::var_os("APPIMAGE").is_some() {
-        for key in APPIMAGE_ENV {
-            cmd.env_remove(key);
-        }
-    }
+    restore_host_environment(&mut cmd);
     detach(&mut cmd);
     spawn_logged(cmd).map_err(|e| CoreError::io(entry, std::io::Error::new(e.kind(), format!("gio launch failed: {e}"))))
 }
@@ -241,7 +260,7 @@ mod tests {
         // Dots in the name stay.
         assert_eq!(open_world_args(Path::new("/data/Saves/v1.2 world.VCDBS"))[1], "v1.2 world");
         let cmd = flatpak_command_with(Path::new("/data"), &open_world_args(save));
-        assert_eq!(cmd.get_args().count(), 6);
+        assert_eq!(cmd.get_args().count(), 7);
     }
 
     #[test]
@@ -249,7 +268,15 @@ mod tests {
         let cmd = flatpak_command(Path::new("/data"));
         let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().to_string()).collect();
         assert_eq!(cmd.get_program(), "flatpak");
-        assert_eq!(args, ["run", FLATPAK_ID, "--dataPath", "/data"]);
+        assert_eq!(args, ["run", "--filesystem=/data", FLATPAK_ID, "--dataPath", "/data"]);
+    }
+
+    #[test]
+    fn flatpak_grants_only_the_profile_and_keeps_game_arguments() {
+        let path = Path::new("/games/My VS profile");
+        let cmd = flatpak_command_with(path, &["--connect".into(), "example.org".into()]);
+        let args: Vec<_> = cmd.get_args().map(|a| a.to_string_lossy().to_string()).collect();
+        assert_eq!(args, ["run", "--filesystem=/games/My VS profile", FLATPAK_ID, "--dataPath", "/games/My VS profile", "--connect", "example.org"]);
     }
 
     #[test]

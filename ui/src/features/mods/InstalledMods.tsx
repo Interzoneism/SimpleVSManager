@@ -1,3 +1,5 @@
+import { Modal } from "../modlists/Modal";
+import { useMenuActions } from "../../components/pageActions";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ask } from "@tauri-apps/plugin-dialog";
 import type { InstalledMod, Os, UpdateProgress } from "../../bindings";
@@ -242,7 +244,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
     onDropShelf: (id, before) => editShelves(reorderShelf(shelves, id, before)),
   };
 
-  const onShelfMenu = (event: MouseEvent<HTMLDivElement>, header: ShelfHeader) => {
+  const onShelfMenu = (event: MouseEvent<HTMLElement>, header: ShelfHeader) => {
     const { shelf, installed } = header;
     const enable = installed.filter((m) => canToggleMod(m) && !m.isActive);
     const disable = installed.filter((m) => canToggleMod(m) && m.isActive);
@@ -277,6 +279,29 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
   /** Installs specific versions right away (version picker, single update pill). */
   const installVersions = (requests: { key: string; version: string | null }[]) => updateMods.mutate(requests);
 
+  const [shelfPicker, setShelfPicker] = useState<"manage" | "move" | null>(null);
+  const headers = layout.rows.filter((row): row is ShelfHeader => row.kind === "shelf");
+  useMenuActions("mods", {
+    shelfMenu: headers.length > 0 && (() => setShelfPicker("manage")),
+    moveShelf: selectedMods.length > 0 && shelves.length > 0 && (() => setShelfPicker("move")),
+    small: () => setRowSize("small"),
+    medium: () => setRowSize("medium"),
+    large: () => setRowSize("large"),
+    enabled: () => setStatus("active"),
+    disabled: () => setStatus("disabled"),
+    problems: () => setStatus("problems"),
+    updates: () => setStatus("updates"),
+    clearFilters: () => { setSearch(""); setStatus("all"); },
+    paths: selectedMods.length > 0 && (() => void copyText(selectedMods.map((m) => m.sourcePath).join("\n"))),
+    shelf: () => newShelf(selectedMods),
+    unshelf: selectedMods.some(shelfOfMod) && (() => editShelves(moveToShelf(shelves, selectedMods.map(shelfModId), null))),
+    collapseShelves: shelves.length > 0 && (() => {
+      const collapse = !(otherCollapsed && shelves.every((s) => s.collapsed));
+      editShelves(shelves.map((s) => ({ ...s, collapsed: collapse })));
+      setOtherCollapsed(collapse);
+    }),
+  });
+
   const dbProblem = refreshDb.error?.message ?? moddb.data?.error ?? null;
   useEffect(() => {
     if (dbProblem) toast.warning(`Some mods couldn't be checked: ${dbProblem}`, { id: "moddb-check", title: "Mod DB check incomplete" });
@@ -306,6 +331,17 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
 
   return (
     <div className="workspace-page">
+      {shelfPicker && <Modal title={shelfPicker === "manage" ? "Manage shelves" : "Move selected mods"} onClose={() => setShelfPicker(null)}>
+        {shelfPicker === "manage" ? headers.map((header) =>
+          <button type="button" key={header.shelf?.id ?? ""} onClick={(event) => onShelfMenu(event, header)}>
+            {header.shelf?.name ?? "Other mods"}…
+          </button>) : shelves.map((shelf) =>
+          <button type="button" key={shelf.id} onClick={() => {
+            editShelves(moveToShelf(shelves, selectedMods.map(shelfModId), shelf.id));
+            setShelfPicker(null);
+          }}>{shelf.name}</button>)}
+        <div className="modal-actions"><button type="button" onClick={() => setShelfPicker(null)}>Close</button></div>
+      </Modal>}
       {availableFilters.length > 0 && (
         <div className="library-status" role="group" aria-label="Filter installed mods by status">
           {availableFilters.map((filter, index) => (
@@ -328,7 +364,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
           <div className="mods-toolbar wrap library-toolbar">
             <label className="search-field">
               <Icon name="search" />
-              <input
+              <input data-action="findMods"
                 type="search"
                 className="search"
                 placeholder="Search mods"
@@ -355,10 +391,10 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
               ))}
             </div>
             <div className="modlist-quick-actions" role="group" aria-label="Modlists">
-              <button type="button" disabled={loadable.length === 0} title={loadable.length ? undefined : "No saved modlists"} onClick={() => setPicking(true)}>
+              <button type="button" disabled={loadable.length === 0} title={loadable.length ? undefined : "No saved modlists"} data-action="pickList" onClick={() => setPicking(true)}>
                 <Icon name="lists" />Load a modlist…
               </button>
-              <button type="button" onClick={() => setSavingModlist(true)}>
+              <button type="button" data-action="saveList" onClick={() => setSavingModlist(true)}>
                 <Icon name="save" />Save current mods…
               </button>
             </div>
@@ -376,7 +412,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
                 type="button"
                 disabled={checking || busy || dbState?.offline}
                 title={dbState?.offline ? "Offline mode is on" : undefined}
-                onClick={() => refreshDb.mutate("force")}
+                data-action="checkMods" onClick={() => refreshDb.mutate("force")}
               >
                 <Icon name="refresh" />Check for updates
               </button>
@@ -384,7 +420,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
                 type="button"
                 className="primary"
                 disabled={updatable.length === 0 || busy}
-                onClick={() => setDialogMods(all.filter((m) => updatable.includes(m.key)))}
+                data-action="updateMods" onClick={() => setDialogMods(all.filter((m) => updatable.includes(m.key)))}
               >
                 <Icon name="update" />Manage updates{updatable.length > 0 ? ` (${updatable.length})` : ""}
               </button>
@@ -420,7 +456,7 @@ export function InstalledMods({ os, enabled, onEditConfig, onBrowse }: {
             ) : (
               <div className="empty-state">
                 <p>No mods match.</p>
-                <button type="button" onClick={() => { setSearch(""); setStatus("all"); }}><Icon name="eraser" />Clear filters</button>
+                <button type="button" data-action="clearFilters" onClick={() => { setSearch(""); setStatus("all"); }}><Icon name="eraser" />Clear filters</button>
               </div>
             )}
           />

@@ -148,7 +148,7 @@ export function Reports({ modId, version }: { modId: string; version: string }) 
       )}
 
       {canReport && r && (
-        <div className="report-vote">
+        <div className="report-vote" data-action="reports" tabIndex={-1}>
           <div className="report-vote-head small">
             {thanks ? (
               <span className="report-thanks" key={thanks}>

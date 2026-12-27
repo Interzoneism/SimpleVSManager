@@ -85,13 +85,22 @@ function useEnvironmentMutation<A>(fn: (arg: A) => Promise<Result<DetectedEnviro
   return useMutation({
     mutationFn: (arg: A) => unwrap(fn(arg)),
     onSuccess: (env) => {
+      const previous = client.getQueryData<DetectedEnvironment>(queryKeys.environment);
       client.setQueryData(queryKeys.environment, env);
-      void client.invalidateQueries({ queryKey: queryKeys.mods });
+      if (previous?.dataDir?.path !== env.dataDir?.path || previous?.settings.activeProfile !== env.settings.activeProfile) {
+        for (const key of ["mods", "moddb", "modConfigs", "modConfig", "worlds", "downloadedServerMods", "dataBackups", "modlists", "modlistSaveDefaults", "browse"]) {
+          void client.resetQueries({ queryKey: [key] });
+        }
+      } else {
+        void client.invalidateQueries({ queryKey: queryKeys.mods });
+      }
     },
   });
 }
 
 export const useRefreshEnvironment = () => useEnvironmentMutation<void>(() => commands.refreshEnvironment());
+export const useSelectFlatpak = () => useEnvironmentMutation<void>(() => commands.selectFlatpak());
+export const useClearGameCache = () => useMutation({ mutationFn: () => unwrap(commands.clearGameCache()) });
 export const useSetGameDirectory = () =>
   useEnvironmentMutation<string | null>((p) => commands.setGameDirectory(p));
 export const useSetDataDirectory = () =>
@@ -223,7 +232,10 @@ export function useLaunchGame() {
   return useMutation({
     mutationFn: () => unwrap(commands.launchGame()),
     onError: () => void client.invalidateQueries({ queryKey: queryKeys.environment }),
-    onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.worlds }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.environment });
+      void client.invalidateQueries({ queryKey: queryKeys.worlds });
+    },
   });
 }
 
@@ -276,6 +288,7 @@ const EMPTY_PATCH: PreferencesPatch = {
   targetGameVersion: null,
   requireExactVersionMatch: null,
   modCacheLimitMb: null,
+  clearGameCacheOnLaunch: null,
   skip: null,
   updateExcluded: null,
   favourite: null,

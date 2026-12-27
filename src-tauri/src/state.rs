@@ -135,10 +135,10 @@ impl AppState {
         let mut env = self.environment();
         let dir = PathBuf::from(&env.manager_dir.path);
         let mut settings = env.settings.clone();
-        let paths_before = (settings.data_dir(), settings.game_dir(), settings.active_profile.clone());
+        let paths_before = (settings.data_dir(), settings.game_dir(), settings.use_flatpak, settings.active_profile.clone());
         change(&mut settings);
         settings.save(&dir)?;
-        if (settings.data_dir(), settings.game_dir(), settings.active_profile.clone()) != paths_before {
+        if (settings.data_dir(), settings.game_dir(), settings.use_flatpak, settings.active_profile.clone()) != paths_before {
             return Ok(self.refresh_environment());
         }
         env.settings = settings;

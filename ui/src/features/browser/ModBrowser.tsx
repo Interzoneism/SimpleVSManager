@@ -1,3 +1,4 @@
+import { pageActions, useMenuActions } from "../../components/pageActions";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { BrowseEntry, BrowseQuery, BrowseSort, CardReports, SuggestBasis } from "../../bindings";
 import {
@@ -105,6 +106,14 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
   useEffect(() => remember("browse-text", text), [text]);
   useEffect(() => remember("browse-query", query), [query]);
   useEffect(() => remember("browse-game-versions", gameVersions), [gameVersions]);
+  const [pickAction, setPickAction] = useState<"install" | "favourite" | "buildMod" | "copyId" | "openMod" | null>(null);
+  useMenuActions("browse", {
+    favourite: () => setPickAction("favourite"),
+    buildMod: () => setPickAction("buildMod"),
+    copyId: () => setPickAction("copyId"),
+    openMod: () => setPickAction("openMod"),
+    install: () => setPickAction("install"),
+  });
   const [selected, setSelected] = useState<BrowseEntry | null>(null);
   const debouncedText = useDebounced(text, 200);
 
@@ -199,10 +208,11 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
   const toggleFavourite = (entry: BrowseEntry) =>
     prefs.mutate({ favourite: { modIds: [entry.modId], on: !entry.favourite } });
 
-  const onCardMenu = (event: MouseEvent<HTMLButtonElement>, entry: BrowseEntry) => {
-    const pageUrl = entry.urlAlias
+  const modUrl = (entry: BrowseEntry) => entry.urlAlias
       ? `https://mods.vintagestory.at/${encodeURIComponent(entry.urlAlias)}`
       : entry.assetId != null ? `https://mods.vintagestory.at/show/mod/${entry.assetId}` : null;
+  const onCardMenu = (event: MouseEvent<HTMLButtonElement>, entry: BrowseEntry) => {
+    const pageUrl = modUrl(entry);
     const listed = inList.has(entry.modId.toLowerCase());
     openMenu(event, `Actions for ${entry.name}`, [[
       { label: entry.installed ? "View details" : "View versions and install options", run: () => setSelected(entry) },
@@ -229,12 +239,12 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             type="search"
             className="search"
             placeholder="Search the Mod DB"
-            aria-label="Search the Mod DB"
+            data-action="findOnline" aria-label="Search the Mod DB"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
           <span className="sort-control">
-            <select aria-label="Sort by" value={query.sort} onChange={(e) => set("sort", e.target.value as BrowseSort)}>
+            <select data-action="sortMods" aria-label="Sort by" value={query.sort} onChange={(e) => set("sort", e.target.value as BrowseSort)}>
               {SORTS.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
@@ -247,7 +257,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
                 className="sort-direction"
                 aria-label={`Sort order: ${direction[query.reverse ? 1 : 0]}`}
                 title={`Showing ${direction[query.reverse ? 1 : 0].toLowerCase()}. Click for ${direction[query.reverse ? 0 : 1].toLowerCase()}.`}
-                onClick={() => set("reverse", !query.reverse)}
+                data-action="reverse" onClick={() => set("reverse", !query.reverse)}
               >
                 <Icon name={query.reverse ? "chevronUp" : "chevronDown"} />
                 {direction[query.reverse ? 1 : 0]}
@@ -255,7 +265,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             )}
           </span>
           <select
-            aria-label="Category"
+            data-action="category" aria-label="Category"
             value={query.tags[0] ?? ""}
             onChange={(e) => set("tags", e.target.value ? [e.target.value] : [])}
           >
@@ -272,22 +282,22 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
             aria-label={`Game versions: ${gameVersionsLabel(gameVersions)}`}
             aria-haspopup="menu"
             title={gameVersions.length > 2 ? gameVersions.join(", ") : "Pick one or more game versions"}
-            onClick={openVersionMenu}
+            data-action="versions" onClick={openVersionMenu}
           >
             {gameVersionsLabel(gameVersions)}
           </button>
-          <select aria-label="Side" value={query.side ?? ""} onChange={(e) => set("side", e.target.value || null)}>
+          <select data-action="side" aria-label="Side" value={query.side ?? ""} onChange={(e) => set("side", e.target.value || null)}>
             <option value="">Client and server</option>
             <option value="both">Both sides</option>
             <option value="client">Client only</option>
             <option value="server">Server only</option>
           </select>
           <label className="checkbox small">
-            <input type="checkbox" checked={query.onlyFavourites} onChange={(e) => set("onlyFavourites", e.target.checked)} />
+            <input type="checkbox" data-action="favourites" checked={query.onlyFavourites} onChange={(e) => set("onlyFavourites", e.target.checked)} />
             Favourites
           </label>
           <label className="checkbox small">
-            <input type="checkbox" checked={query.hideInstalled} onChange={(e) => set("hideInstalled", e.target.checked)} />
+            <input type="checkbox" data-action="hideInstalled" checked={query.hideInstalled} onChange={(e) => set("hideInstalled", e.target.checked)} />
             Hide installed
           </label>
           {page && <span className="muted small browse-list-info">{formatCount(page.total)} mods · list from {formatAgo(page.fetchedMs)}</span>}
@@ -297,12 +307,15 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
               type="button"
               disabled={refresh.isPending || offline}
               title={offline ? "Offline mode is on" : undefined}
-              onClick={() => refresh.mutate()}
+              data-action="refreshBrowse" onClick={() => refresh.mutate()}
             >
               <Icon name="refresh" />{refresh.isPending ? "Refreshing…" : "Refresh"}
             </button>
           </span>
         </div>
+        {pickAction && <div className="setting-row">Choose a mod · {pageActions.browse[pickAction]}
+          <button type="button" onClick={() => setPickAction(null)}>Cancel</button>
+        </div>}
         {suggested && page?.suggestBasis && <SuggestBasisLine basis={page.suggestBasis} />}
         {results.error && (
           <p className="notice error-text">
@@ -325,7 +338,17 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
               <ModCard key={e.modId} entry={e} thumbUrl={thumbFor(e)} reports={reports[e.modId.toLowerCase()] ?? null} selected={selected?.modId === e.modId}
                 inList={inList.has(e.modId.toLowerCase())} draggable={b.open}
                 onSelect={() => {
-                  if (!cardDrag.endedDrag()) setSelected(e);
+                  if (cardDrag.endedDrag()) return;
+                  if (pickAction === "favourite") toggleFavourite(e);
+                  else if (pickAction === "buildMod") {
+                    if (inList.has(e.modId.toLowerCase())) builder.remove([e.modId]);
+                    else addToBuilder(e);
+                  } else if (pickAction === "copyId") void copyText(e.modId);
+                  else if (pickAction === "openMod") {
+                    const url = modUrl(e);
+                    if (url) openUrl.mutate(url);
+                  } else setSelected(e);
+                  setPickAction(null);
                 }}
                 onPointerDown={(event) => startCardDrag(event, e)}
                 onContextMenu={(event) => onCardMenu(event, e)} />
@@ -333,7 +356,7 @@ export function ModBrowser({ enabled }: { enabled: boolean }) {
           </div>
           {page && page.items.length < page.total && (
             <div className="load-more">
-              <button type="button" onClick={() => setQuery((q) => ({ ...q, limit: q.limit + PAGE }))}>
+              <button type="button" data-action="moreMods" onClick={() => setQuery((q) => ({ ...q, limit: q.limit + PAGE }))}>
                 <Icon name="chevronDown" />Show more ({formatCount(page.total - page.items.length)} left)
               </button>
             </div>

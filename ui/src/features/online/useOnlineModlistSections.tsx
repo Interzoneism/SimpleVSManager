@@ -182,12 +182,12 @@ export function useOnlineModlistSections({
         </select>
         <span className="muted small">{listing.isSuccess && `${visible.length} of ${all.length} online`}</span>
         {hiddenCount > 0 && (
-          <button type="button" className="link-button small" onClick={() => hide.mutate({ clear: true })}>
+          <button type="button" className="link-button small" data-action="unhide" onClick={() => hide.mutate({ clear: true })}>
             <Icon name="eye" size={13} />Show {hiddenCount} hidden
           </button>
         )}
         <div className="header-spacer" />
-        <button type="button" disabled={listing.isFetching} onClick={() => void listing.refetch()}>
+        <button type="button" disabled={listing.isFetching} data-action="refreshCommunity" onClick={() => void listing.refetch()}>
           <Icon name="refresh" />{listing.isFetching ? "Refreshing…" : "Refresh online modlists"}
         </button>
     </div>
@@ -198,7 +198,7 @@ export function useOnlineModlistSections({
       {status.data?.legacyIdentity && (
         <p className="notice warn-text">
           Move your account to publish and send reports.{" "}
-          <button type="button" className="link-button" disabled={move.isPending} onClick={() => void doMove()}>
+          <button type="button" className="link-button" disabled={move.isPending} data-action="moveIdentity" onClick={() => void doMove()}>
             <Icon name="goTo" size={13} />{move.isPending ? "Moving…" : "Move account…"}
           </button>
         </p>
@@ -274,22 +274,22 @@ function OnlineDetails({ entry, busy, onLoad, onCopy, onShowLocal, onHide, onHid
         <dd>{entry.upvotes}</dd>
       </dl>
       <div className="details-actions">
-        <button type="button" className="primary" disabled={busy} onClick={onLoad}><Icon name="load" />Load…</button>
+        <button type="button" className="primary" disabled={busy} data-action="loadOnline" onClick={onLoad}><Icon name="load" />Load…</button>
         {entry.localId ? (
-          <button type="button" onClick={() => onShowLocal(entry.localId!)}><Icon name="goTo" />Show my copy</button>
+          <button type="button" data-action="showCopy" onClick={() => onShowLocal(entry.localId!)}><Icon name="goTo" />Show my copy</button>
         ) : (
           <>
-            <button type="button" disabled={busy} onClick={() => onCopy(true)}>
+            <button type="button" disabled={busy} data-action="follow" onClick={() => onCopy(true)}>
               <Icon name="follow" />Follow
             </button>
-            <button type="button" disabled={busy} onClick={() => onCopy(false)}><Icon name="copy" />Save a copy</button>
+            <button type="button" disabled={busy} data-action="saveCopy" onClick={() => onCopy(false)}><Icon name="copy" />Save a copy</button>
           </>
         )}
-        <button type="button" className={entry.upvoted ? "upvoted" : undefined} title={entry.upvoted ? `You upvoted this modlist. Click to take it back.\n\n${UPVOTE_TIP}` : UPVOTE_TIP} aria-pressed={entry.upvoted} onClick={onUpvote}>
+        <button type="button" className={entry.upvoted ? "upvoted" : undefined} title={entry.upvoted ? `You upvoted this modlist. Click to take it back.\n\n${UPVOTE_TIP}` : UPVOTE_TIP} aria-pressed={entry.upvoted} data-action="vote" onClick={onUpvote}>
           <Icon name="upvote" />Upvote
         </button>
-        <button type="button" disabled={busy} onClick={onHide}><Icon name="hide" />Hide</button>
-        {e.uploader && <button type="button" disabled={busy} onClick={onHideAuthor}><Icon name="hide" />Hide all from {e.uploader}</button>}
+        <button type="button" disabled={busy} data-action="hideList" onClick={onHide}><Icon name="hide" />Hide</button>
+        {e.uploader && <button type="button" disabled={busy} data-action="hideAuthor" onClick={onHideAuthor}><Icon name="hide" />Hide all from {e.uploader}</button>}
       </div>
       <ModCards mods={e.mods.map((m) => ({ modId: m.modId, version: m.version, isActive: null }))} />
     </>

@@ -62,7 +62,7 @@ export function ConfigEditor({ enabled, focusMod }: { enabled: boolean; focusMod
     <SplitWorkspace name="config-files" side="left">
       <aside className="config-list" aria-label="Config files">
         <div className="mods-toolbar">
-          <input type="search" className="search" placeholder="Filter by file or mod" aria-label="Filter config files" value={filter} onChange={(e) => { setFilter(e.target.value); setFocusedMod(null); }} />
+          <input type="search" className="search" placeholder="Filter by file or mod" data-action="findConfig" aria-label="Filter config files" value={filter} onChange={(e) => { setFilter(e.target.value); setFocusedMod(null); }} />
         </div>
         <div className="config-list-filter">
           <label className="checkbox small" title="Hide files that don't belong to a mod you have installed">
@@ -206,7 +206,7 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
           <strong>{doc.relativePath}</strong>
         </div>
         {match && (
-          <button type="button" className="link-button small cfg-mod-link" title="Change which mod this file belongs to" onClick={() => onLink(match)}>
+          <button type="button" className="link-button small cfg-mod-link" title="Change which mod this file belongs to" data-action="linkConfig" onClick={() => onLink(match)}>
             <Icon name="edit" size={13} />{describeMatch(match)}
           </button>
         )}
@@ -220,7 +220,7 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
         {file.data?.previous != null && (
           <button
             type="button"
-            onClick={async () =>
+            data-action="undoConfig" onClick={async () =>
               (await ask("Put back the version from before your last save?", { title: "Undo last save" })) &&
               save.mutate({ relativePath: path, text: file.data!.previous! }, { onSuccess: () => toast.success(SAVED) })
             }
@@ -228,10 +228,10 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
             <Icon name="undo" />Undo last save
           </button>
         )}
-        <button type="button" disabled={!dirty || save.isPending} onClick={() => { setText(original); setTree(originalTree); }}>
+        <button type="button" disabled={!dirty || save.isPending} data-action="revertConfig" onClick={() => { setText(original); setTree(originalTree); }}>
           <Icon name="reset" />Discard changes
         </button>
-        <button type="button" className="primary" disabled={!dirty || save.isPending} onClick={() => save.mutate({ relativePath: path, text: current }, { onSuccess: () => toast.success(SAVED) })}>
+        <button type="button" className="primary" disabled={!dirty || save.isPending} data-action="saveConfig" onClick={() => save.mutate({ relativePath: path, text: current }, { onSuccess: () => toast.success(SAVED) })}>
           <Icon name="save" />Save
         </button>
       </div>
@@ -239,14 +239,14 @@ function FileEditor({ path, match, onLink }: { path: string; match: ConfigCandid
         <div className="mods-toolbar cfg-toolbar-sub">
           {isJson && tree !== null && (
             <div className="segmented" role="group" aria-label="Editor">
-              <button type="button" aria-pressed={mode === "tree"} onClick={() => switchMode("tree")}><Icon name="lists" />Fields</button>
-              <button type="button" aria-pressed={mode === "text"} onClick={() => switchMode("text")}><Icon name="code" />Text</button>
+              <button type="button" aria-pressed={mode === "tree"} data-action="fields" onClick={() => switchMode("tree")}><Icon name="lists" />Fields</button>
+              <button type="button" aria-pressed={mode === "text"} data-action="text" onClick={() => switchMode("text")}><Icon name="code" />Text</button>
             </div>
           )}
           {inTree && (
             <div className="search-field">
               <Icon name="search" size={16} />
-              <input type="search" className="search" placeholder="Find a setting" aria-label="Find a setting" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input type="search" className="search" placeholder="Find a setting" data-action="findSetting" aria-label="Find a setting" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
           )}
         </div>

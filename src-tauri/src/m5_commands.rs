@@ -244,6 +244,8 @@ pub enum NewProfileFolders {
     Folders {
         #[serde(rename = "gameDirectory")]
         game_directory: Option<String>,
+        #[serde(default)]
+        flatpak: bool,
         #[serde(rename = "dataDirectory")]
         data_directory: Option<String>,
     },
@@ -351,7 +353,7 @@ pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -
         let taken = name.is_empty() || env.settings.profile_names().iter().any(|n| n.eq_ignore_ascii_case(name));
         // Folders the active profile resolved to (auto-detected or from 2.x), so a new profile
         // keeps pointing at them instead of detecting again.
-        let active_game = env.game_dir.as_ref().map(|d| d.path.clone());
+        let active_game = env.game_dir.as_ref().filter(|_| !env.flatpak).map(|d| d.path.clone());
         let active_data = env.data_dir.as_ref().map(|d| d.path.clone());
         template = Some(if taken {
             // Let create_profile report the problem without making a folder.
@@ -361,12 +363,17 @@ pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -
                 NewProfileFolders::Copy { profile } => {
                     let mut p = env.settings.profile(profile).ok_or_else(|| AppError::msg("That profile doesn't exist."))?;
                     if *profile == env.settings.active_profile {
-                        p.game_directory = p.game_directory.or(active_game);
+                        p.use_flatpak = env.flatpak;
+                        p.game_directory = if env.flatpak { None } else { p.game_directory.or(active_game) };
                         p.data_directory = p.data_directory.or(active_data);
                     }
                     p
                 }
-                NewProfileFolders::Folders { game_directory, data_directory } => {
+                NewProfileFolders::Folders { game_directory, data_directory, flatpak } => {
+                    let use_flatpak = *flatpak || (game_directory.is_none() && env.flatpak);
+                    if use_flatpak && !env.flatpak_available {
+                        return Err(AppError::msg("Vintage Story Flatpak was not found."));
+                    }
                     let data = match data_directory {
                         Some(d) => d.clone(),
                         None => {
@@ -376,7 +383,7 @@ pub async fn change_profile(state: State<'_, AppState>, change: ProfileChange) -
                             dir.to_string_lossy().into_owned()
                         }
                     };
-                    svsm_core::settings::Profile { game_directory: game_directory.clone().or(active_game), data_directory: Some(data), ..Default::default() }
+                    svsm_core::settings::Profile { use_flatpak, game_directory: if use_flatpak { None } else { game_directory.clone().or(active_game) }, data_directory: Some(data), ..Default::default() }
                 }
             }
         });

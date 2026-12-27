@@ -86,7 +86,7 @@ export function Worlds({ os, enabled }: { os: Os; enabled: boolean }) {
     <SplitWorkspace name="worlds" widePane>
       <div className="installed-main">
         <div className="mods-toolbar wrap" role="group" aria-label="World actions">
-          <input
+          <input data-action="findWorld"
             type="search"
             className="search"
             placeholder="Search worlds"
@@ -261,13 +261,13 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
           <>No modlist linked. Link one and playing this world switches your mods to it first.</>
         )}
         <div className="link-row">
-          <button type="button" disabled={busy} onClick={onLink}><Icon name="lists" />{linked ? "Change modlist…" : "Link a modlist…"}</button>
-          {linked && <button type="button" className="link-button small" disabled={busy} onClick={onUnlink}><Icon name="close" size={13} />Unlink</button>}
+          <button type="button" disabled={busy} data-action="linkWorld" onClick={onLink}><Icon name="lists" />{linked ? "Change modlist…" : "Link a modlist…"}</button>
+          {linked && <button type="button" className="link-button small" disabled={busy} data-action="unlinkWorld" onClick={onUnlink}><Icon name="close" size={13} />Unlink</button>}
         </div>
       </div>
 
       <div className="details-actions">
-        <button type="button" className="primary" disabled={busy} onClick={onPlay}>
+        <button type="button" className="primary" disabled={busy} data-action="playWorld" onClick={onPlay}>
           <Icon name={needsSwitch ? "swap" : "play"} />
           {launching ? "Backing up and starting…" : needsSwitch ? "Switch mods and play" : "Play"}
         </button>
@@ -281,7 +281,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
       </dl>
 
       <div className="details-section">
-        <h3>Last launches</h3>
+        <h3 data-action="history" tabIndex={-1}>Last launches</h3>
         {w.launches.length === 0 ? (
           <p className="muted small">None yet. Launches are remembered from now on, from here and from the Launch button.</p>
         ) : (
@@ -291,7 +291,7 @@ function WorldDetails({ world: w, lists, busy, launching, onPlay, onLink, onUnli
 
       <div className="details-section">
         <div className="details-section-head">
-          <h3>Backups</h3>
+          <h3 data-action="worldCopies" tabIndex={-1}>Backups</h3>
           {w.backupsBytes > 0 && <span className="muted small">{formatBytes(w.backupsBytes)}</span>}
         </div>
         {w.backups.length === 0 && !w.hasBeforeRestore ? (

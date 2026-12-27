@@ -55,6 +55,9 @@ pub async fn refresh_environment(state: State<'_, AppState>) -> AppResult<Detect
 pub async fn set_game_directory(state: State<'_, AppState>, path: Option<String>) -> AppResult<DetectedEnvironment> {
     if let Some(p) = path.as_deref() {
         let dir = Path::new(p);
+        if state.host.os == svsm_core::platform::Os::Linux && svsm_core::launch::is_flatpak_path(dir) {
+            return select_flatpak(state).await;
+        }
         if paths::find_game_executable(state.host.os, dir).is_none() {
             return Err(AppError::msg(format!(
                 "That folder doesn't contain Vintage Story ({}).",
@@ -62,7 +65,40 @@ pub async fn set_game_directory(state: State<'_, AppState>, path: Option<String>
             )));
         }
     }
-    state.update_settings(|s| s.game_directory = path)
+    state.update_settings(|s| {
+        s.use_flatpak = false;
+        s.game_directory = path;
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn select_flatpak(state: State<'_, AppState>) -> AppResult<DetectedEnvironment> {
+    if !state.environment().flatpak_available {
+        return Err(AppError::msg("Vintage Story Flatpak was not found. Search again in Settings."));
+    }
+    state.update_settings(|s| {
+        s.use_flatpak = true;
+        s.game_directory = None;
+        s.custom_shortcut_path = None;
+    })
+}
+
+async fn empty_game_cache(state: &AppState, data: PathBuf) -> AppResult<()> {
+    let _lock = state.update_lock.lock().await;
+    state.ensure_game_closed()?;
+    tauri::async_runtime::spawn_blocking(move || svsm_core::game_cache::clear(&data))
+        .await.map_err(|e| AppError::msg(e.to_string()))?
+        .map_err(|e| AppError::msg(format!("Couldn't clear the extracted mod cache. {e}")))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn clear_game_cache(state: State<'_, AppState>) -> AppResult<()> {
+    if state.launching.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(AppError::msg("Wait for the game launch to finish."));
+    }
+    empty_game_cache(&state, state.mod_roots()?.0).await
 }
 
 /// Sets (or with `null`, clears back to auto-detect) the data folder.
@@ -125,7 +161,11 @@ pub fn open_known_folder(app: AppHandle, state: State<'_, AppState>, folder: Kno
         KnownFolder::Manager => Some(PathBuf::from(env.manager_dir.path)),
         KnownFolder::Data => data,
         KnownFolder::Game => env.game_dir.map(|g| PathBuf::from(g.path)),
-        KnownFolder::Mods => data.map(|d| d.join("Mods")),
+        KnownFolder::Mods => {
+            let dir = state.mod_roots()?.0.join("Mods");
+            std::fs::create_dir_all(&dir).map_err(|e| AppError::msg(e.to_string()))?;
+            Some(dir)
+        }
         KnownFolder::Logs => data.map(|d| d.join("Logs")),
         KnownFolder::ModConfig => data.map(|d| d.join("ModConfig")),
         KnownFolder::Saves => data.map(|d| d.join(svsm_core::worlds::SAVES_DIR)),
@@ -415,11 +455,19 @@ async fn launch_steps<R: tauri::Runtime>(
             )));
         }
     }
-    // Linux: a Flatpak install has no game folder we can run directly.
-    let flatpak = shortcut.is_none() && env.game_executable.is_none() && svsm_core::launch::flatpak_installed(&state.host);
+    let flatpak = shortcut.is_none() && env.flatpak;
+    if flatpak && !env.flatpak_available {
+        return Err(AppError::msg("Vintage Story Flatpak is unavailable. Search again in Settings."));
+    }
+    if flatpak {
+        if let Some(dir) = env.data_dir.as_ref().filter(|d| !d.exists && d.source == svsm_core::environment::PathSource::Default) {
+            std::fs::create_dir_all(Path::new(&dir.path).join("Mods")).map_err(|e| AppError::msg(e.to_string()))?;
+            state.refresh_environment();
+        }
+    }
     let exe = match &shortcut {
         Some(_) => None,
-        None if flatpak => Some(String::new()),
+        None if flatpak => None,
         None => Some(env.game_executable.clone().ok_or_else(|| AppError::msg("Vintage Story wasn't found. Set the game folder in Settings."))?),
     };
     let data = match &shortcut {
@@ -448,6 +496,14 @@ async fn launch_steps<R: tauri::Runtime>(
         backup = crate::world_commands::backup_for_launch(run, state, save, world.is_some()).await?;
     }
 
+    if flatpak && data.as_ref().is_some_and(|d| !d.is_dir()) {
+        return Err(AppError::msg("The Flatpak profile folder is no longer available. Check the data folder in Settings."));
+    }
+    if env.settings.clear_game_cache_on_launch {
+        if let Some(root) = data.as_ref() {
+            empty_game_cache(state, root.clone()).await?;
+        }
+    }
     run.step(LaunchStep::Starting, "Starting Vintage Story")?;
     let extra = match (world, server) {
         (Some(w), _) => svsm_core::launch::open_world_args(w),
@@ -472,7 +528,7 @@ async fn launch_steps<R: tauri::Runtime>(
             .opener()
             .open_path(sc.display().to_string(), None::<&str>)
             .map_err(|e| AppError::msg(format!("Couldn't start Vintage Story through the shortcut: {e}")))?,
-        (None, Some(_), Some(data)) if flatpak => svsm_core::launch::launch_flatpak(&data, &extra)?,
+        (None, None, Some(data)) if flatpak => svsm_core::launch::launch_flatpak(&data, &extra)?,
         (None, Some(exe), Some(data)) => svsm_core::launch::launch_game_with(state.host.os, Path::new(&exe), &data, &extra)?,
         _ => unreachable!("exe and data are set when there is no shortcut"),
     }
