@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{CoreError, CoreResult};
 
 pub const SETTINGS_FILE_NAME: &str = "svsm3-settings.json";
-const CURRENT_SCHEMA: u32 = 1;
+/// 2: the default mod cache limit went from 2 GB to 4 GB (see [`Settings::migrate`]).
+const CURRENT_SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
@@ -162,7 +163,9 @@ impl ModShelf {
 
 /// Sentinel for [`Settings::target_game_version`]: offer the newest release regardless of game version.
 pub const TARGET_LATEST: &str = "latest";
-pub const DEFAULT_MOD_CACHE_LIMIT_MB: u32 = 2048;
+pub const DEFAULT_MOD_CACHE_LIMIT_MB: u32 = 4096;
+/// The default before schema 2.
+const OLD_DEFAULT_MOD_CACHE_LIMIT_MB: u32 = 2048;
 pub const DEFAULT_PROFILE: &str = "Default";
 
 impl Default for Settings {
@@ -216,11 +219,25 @@ impl Settings {
     pub fn load(manager_dir: &Path) -> CoreResult<Self> {
         let path = Self::path(manager_dir);
         match std::fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            Ok(text) => serde_json::from_str::<Self>(text.trim_start_matches('\u{feff}'))
+                .map(Self::migrate)
                 .map_err(|e| CoreError::Parse { path, message: e.to_string() }),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(CoreError::io(path, e)),
         }
+    }
+
+    /// Converts settings written by an older version. The result is stored with the next save.
+    fn migrate(mut self) -> Self {
+        if self.schema_version < 2 {
+            // The old default was always written to the file, so it can't be told apart from a
+            // 2 GB limit picked by hand. Any other limit was picked (or came from 2.x) and stays.
+            if self.mod_cache_limit_mb == OLD_DEFAULT_MOD_CACHE_LIMIT_MB {
+                self.mod_cache_limit_mb = DEFAULT_MOD_CACHE_LIMIT_MB;
+            }
+            self.schema_version = 2;
+        }
+        self
     }
 
     pub fn save(&self, manager_dir: &Path) -> CoreResult<()> {
@@ -443,6 +460,26 @@ fn non_empty(v: &Option<String>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_old_default_cache_limit_is_raised_once() {
+        let t = tempfile::tempdir().unwrap();
+        let load = |json: &str| {
+            std::fs::write(Settings::path(t.path()), json).unwrap();
+            Settings::load(t.path()).unwrap()
+        };
+        assert_eq!(Settings::default().mod_cache_limit_mb, 4096);
+        assert_eq!(load(r#"{"schemaVersion":1,"modCacheLimitMb":2048}"#).mod_cache_limit_mb, 4096);
+        // Limits the user picked stay, "Don't keep any" included.
+        for mb in [0, 512, 1024, 5120, 10240] {
+            assert_eq!(load(&format!(r#"{{"schemaVersion":1,"modCacheLimitMb":{mb}}}"#)).mod_cache_limit_mb, mb);
+        }
+        // 2 GB picked after the change stays too.
+        let mut s = load(r#"{"schemaVersion":1,"modCacheLimitMb":2048}"#);
+        s.mod_cache_limit_mb = 2048;
+        s.save(t.path()).unwrap();
+        assert_eq!(Settings::load(t.path()).unwrap().mod_cache_limit_mb, 2048);
+    }
 
     #[test]
     fn round_trip_and_defaults() {

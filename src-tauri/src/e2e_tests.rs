@@ -650,3 +650,72 @@ fn changes_are_blocked_while_the_game_runs() {
     assert!(!unpack.exists());
     run(crate::commands::set_mods_active(m.app.handle().clone(), vec![key], false)).unwrap();
 }
+
+/// `machine()` with carryon and extratestmod on, and handytweaks and plainoff off (one stored as
+/// `id@version`, one as a plain id, as the game does), saved as the modlist "Mine".
+fn machine_with_disabled_mods() -> (Machine, ModlistSource) {
+    let m = machine();
+    zip_mod(&m.data.join("Mods/PlainOff.zip"), "plainoff", "1.0.0");
+    std::fs::write(m.data.join("clientsettings.json"), r#"{"stringListSettings":{"modPaths":[],"disabledMods":["handytweaks@1.0.0","plainoff"]}}"#).unwrap();
+    let state = m.app.state::<AppState>();
+    state.update_settings(|s| s.offline_mode = true).unwrap();
+    state.rescan().unwrap();
+    let request = SaveModlistRequest {
+        name: "Mine".into(),
+        description: None,
+        game_version: None,
+        uploader: None,
+        configs: vec![],
+        overwrite: false,
+        icon: None,
+        icon_color: None,
+    };
+    let id = run(save_modlist(state.clone(), request)).unwrap().saved.id;
+    (m, ModlistSource { id: Some(id), file: None, online: None })
+}
+
+/// (mod id, enabled) of every installed mod.
+fn on_off(m: &Machine) -> Vec<(String, bool)> {
+    use svsm_core::sync::RwLockExt as _;
+    let state = m.app.state::<AppState>();
+    state.rescan().unwrap();
+    let mut mods: Vec<_> = state.mods.read_safe().mods.iter().map(|x| (x.mod_id.clone(), x.is_active)).collect();
+    mods.sort();
+    mods
+}
+
+#[test]
+fn backups_bring_disabled_mods_back_disabled() {
+    for restore in [LoadMode::Add, LoadMode::Replace] {
+        let (m, list) = machine_with_disabled_mods();
+        let state = m.app.state::<AppState>();
+        let before = on_off(&m);
+        assert_eq!(before.iter().filter(|(_, on)| !on).count(), 2);
+
+        let report = run(run_apply(m.app.handle(), &state, list, LoadMode::Replace, true)).unwrap();
+        assert_eq!(on_off(&m), [("carryon".to_string(), true), ("extratestmod".to_string(), true)]);
+
+        let backup = report.backup_id.unwrap();
+        assert!(backup.contains("ModlistLoaded (4 mods)"), "{backup}");
+        // Restoring can't lean on what is still in clientsettings.json.
+        std::fs::write(m.data.join("clientsettings.json"), r#"{"stringListSettings":{"modPaths":[],"disabledMods":[]}}"#).unwrap();
+        let back = run(run_apply(m.app.handle(), &state, ModlistSource { id: Some(backup), file: None, online: None }, restore, true)).unwrap();
+        assert!(back.failures.is_empty(), "{:?}", back.failures);
+        assert_eq!(on_off(&m), before, "{restore:?}");
+    }
+}
+
+#[test]
+fn a_modlist_is_not_loaded_when_the_backup_fails() {
+    let (m, list) = machine_with_disabled_mods();
+    let state = m.app.state::<AppState>();
+    let before = on_off(&m);
+    // A file where the Backups folder should be: nothing can be saved in it.
+    std::fs::write(m.manager.join("Backups"), "x").unwrap();
+    let error = run(run_apply(m.app.handle(), &state, list.clone(), LoadMode::Replace, true)).unwrap_err();
+    assert!(error.message.contains("nothing was changed"), "{}", error.message);
+    assert_eq!(on_off(&m), before);
+    // Once backups work again, so does the switch.
+    std::fs::remove_file(m.manager.join("Backups")).unwrap();
+    assert_eq!(run(run_apply(m.app.handle(), &state, list, LoadMode::Replace, true)).unwrap().removed, 2);
+}

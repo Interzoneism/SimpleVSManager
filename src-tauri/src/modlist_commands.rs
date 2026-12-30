@@ -10,6 +10,7 @@ use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use svsm_core::clientsettings::ClientSettings;
+use svsm_core::error::CoreResult;
 use svsm_core::moddb::parse;
 use svsm_core::modlists::configs::{self, ConfigCandidate};
 use svsm_core::modlists::groups::{self, GroupDefinition};
@@ -35,20 +36,26 @@ fn installed(state: &AppState) -> Vec<InstalledMod> {
 
 /// Saves the installed mods as an automatic backup. Best effort: failures are only logged.
 pub(crate) fn snapshot_installed(state: &AppState, trigger: &str, extra_configs: Vec<modlists::ModlistConfig>) -> Option<String> {
+    try_snapshot_installed(state, trigger, extra_configs).unwrap_or(None)
+}
+
+/// Saves the installed mods (disabled ones included) as an automatic backup. `None` when there
+/// is nothing to back up.
+fn try_snapshot_installed(state: &AppState, trigger: &str, extra_configs: Vec<modlists::ModlistConfig>) -> CoreResult<Option<String>> {
     let mods = installed(state);
     if mods.is_empty() {
-        return None;
+        return Ok(None);
     }
     let env = state.environment();
     let meta = ModlistMeta { name: trigger.into(), game_version: env.game_version.clone(), ..Default::default() };
     match store(state).snapshot(trigger, from_installed(&mods, meta, extra_configs)) {
         Ok(id) => {
             tracing::info!("Saved the {} installed mods as backup modlist {id} ({trigger})", mods.len());
-            Some(id)
+            Ok(Some(id))
         }
         Err(e) => {
             tracing::warn!("Could not save a backup of the installed mods: {e}");
-            None
+            Err(e)
         }
     }
 }
@@ -731,7 +738,9 @@ pub(crate) async fn run_apply<R: tauri::Runtime>(
     }
 
     // Backup first, including the config files that are about to be overwritten.
-    report.backup_id = snapshot_installed(state, "ModlistLoaded", configs::existing_contents(&data, &plan.configs));
+    // Without it there would be no way back, so nothing is changed if it can't be saved.
+    report.backup_id = try_snapshot_installed(state, "ModlistLoaded", configs::existing_contents(&data, &plan.configs))
+        .map_err(|e| AppError::msg(format!("Your current mods couldn't be backed up, so the modlist wasn't loaded and nothing was changed. {e}")))?;
 
     let net_steps = (plan.install.len() + plan.change_version.len()) as u32;
     let total = plan.remove.len() as u32 + net_steps + 2;

@@ -25,7 +25,7 @@ const env: DetectedEnvironment = {
     offlineMode: false,
     targetGameVersion: null,
     requireExactVersionMatch: false,
-    modCacheLimitMb: 2048,
+    modCacheLimitMb: 4096,
     skippedModVersions: {},
     updateExclusions: [],
     favouriteMods: [],
