@@ -6,7 +6,7 @@ import { useClearGameCache, useBrowseFacets, useClearModCache, useInstallLinksCo
 import { formatBytes } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 
-const CACHE_CHOICES = [0, 512, 1024, 2048, 5120, 10240];
+const CACHE_CHOICES = [0, 512, 1024, 2048, 4096, 5120, 10240];
 
 /** Mod DB and update preferences, on the Settings tab. */
 export function UpdateSettings({ env }: { env: DetectedEnvironment }) {
